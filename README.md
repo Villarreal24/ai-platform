@@ -1,8 +1,8 @@
-# AI-Powered SaaS Platform (Demo)
+# AI-Powered SaaS Platform
 
-An interactive SaaS demo platform that showcases how AI automation can improve real business operations.
+An interactive SaaS platform that showcases how AI automation can improve real business operations.
 
-This project combines a functional SaaS-style interface (bookings, clients, payments, and AI activity) with simulated automation workflows to demonstrate operational impact and product value. It is intentionally built as a high-conversion demo experience rather than a production-grade SaaS backend.
+This project combines a functional SaaS-style interface (bookings, clients, payments, and AI activity) with simulated automation workflows to demonstrate operational impact and product value. It is intentionally built as a high-conversion experience rather than a production-grade SaaS backend.
 
 ## Project Description
 
@@ -103,7 +103,6 @@ Open [http://localhost:3000](http://localhost:3000). The root route redirects to
 
 ## Notes
 
-- This project is a demo environment and currently uses mock datasets.
 - Service functions are designed to ease migration to real API calls.
 - It is optimized for demonstrations of capability, UX quality, and business storytelling.
 
