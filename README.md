@@ -1,36 +1,112 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AI-Powered SaaS Platform (Demo)
+
+An interactive SaaS demo platform that showcases how AI automation can improve real business operations.
+
+This project combines a functional SaaS-style interface (bookings, clients, payments, and AI activity) with simulated automation workflows to demonstrate operational impact and product value. It is intentionally built as a high-conversion demo experience rather than a production-grade SaaS backend.
+
+## Project Description
+
+The platform presents a dashboard-driven environment where users can explore:
+
+- business metrics and recent operational activity
+- booking and client management workflows
+- payment visibility
+- AI-generated activity signals that mimic automated business assistance
+
+The current implementation uses structured mock data and synchronous service functions so the UI behaves like a real product while remaining simple to extend toward API-backed integrations.
+
+## Objectives
+
+- Demonstrate the business value of AI-assisted automation in a familiar SaaS context
+- Provide a clear, modern UI for stakeholders, demos, and portfolio presentation
+- Keep architecture simple and modular for rapid iteration
+- Enable easy migration from mock data to real APIs in future versions
+
+## Current Features
+
+- Dashboard overview with KPIs and activity panels
+- Bookings management table with status indicators
+- Clients, payments, AI activity, and settings pages
+- Reusable app shell with sidebar and top navigation
+- Theme-driven design system using Chakra UI tokens and semantic colors
+- Mock service layer that mirrors API-like signatures for future scalability
+
+## Tech Stack
+
+- **Framework:** Next.js 16 (App Router)
+- **UI:** React 19 + Chakra UI 3
+- **Language:** TypeScript
+- **Icons:** Lucide React
+- **Styling:** Chakra theming + global CSS
+- **Linting:** ESLint (Next.js config)
+
+## Project Structure
+
+```text
+src/
+  app/
+    dashboard/
+      ai-activity/
+      bookings/
+      clients/
+      payments/
+      settings/
+      layout.tsx
+      page.tsx
+    globals.css
+    layout.tsx
+    page.tsx
+  components/
+    layout/
+      app-shell.tsx
+      sidebar.tsx
+      topbar.tsx
+    providers/
+  shared/
+    data/
+    services/
+    types/
+    utils/
+  theme/
+    recipes/
+    tokens/
+    index.ts
+```
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+
+- Node.js 20+ (recommended)
+- npm (or a compatible package manager)
+
+### Installation
+
+```bash
+npm install
+```
+
+### Run in Development
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). The root route redirects to `/dashboard`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Available Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `npm run dev` - start local development server
+- `npm run build` - create production build
+- `npm run start` - run production server
+- `npm run lint` - run ESLint checks
 
-## Learn More
+## Notes
 
-To learn more about Next.js, take a look at the following resources:
+- This project is a demo environment and currently uses mock datasets.
+- Service functions are designed to ease migration to real API calls.
+- It is optimized for demonstrations of capability, UX quality, and business storytelling.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## License
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+This project is licensed under the MIT License. See the [LICENSE](./LICENSE) file for full details.
