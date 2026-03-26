@@ -255,26 +255,17 @@ export async function getAIEvents(): Promise<AIEvent[]> {
     });
 
     if (!response.ok) {
-      // Fallback to mock data if API fails
-      return [...aiEvents].sort(
-        (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
-      );
+      return [];
     }
 
     const payload = (await response.json()) as GetAIEventsApiResponse;
     if (!payload.ok || !payload.data) {
-      // Fallback to mock data if API response is invalid
-      return [...aiEvents].sort(
-        (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
-      );
+      return [];
     }
 
     return payload.data.map(mapApiAIEventRowToAIEvent);
   } catch {
-    // Fallback to mock data on any error
-    return [...aiEvents].sort(
-      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
-    );
+    return [];
   }
 }
 

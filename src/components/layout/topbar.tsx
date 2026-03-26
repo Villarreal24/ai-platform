@@ -19,7 +19,7 @@ export function TopBar() {
       zIndex="30"
     >
       {/* Search */}
-      <Flex
+      {/* <Flex
         align="center"
         gap="2"
         bg="surface.overlay"
@@ -38,10 +38,10 @@ export function TopBar() {
           color="text.primary"
           _placeholder={{ color: "text.muted" }}
         />
-      </Flex>
+      </Flex> */}
 
       {/* Right side */}
-      <Flex align="center" gap="4">
+      <Flex align="center" gap="4" ml="auto">
         {/* Demo badge */}
         <Box
           px="2.5"

@@ -18,7 +18,11 @@ const navItems = [
   { label: "Bookings", href: "/dashboard/bookings", icon: CalendarCheck },
   { label: "Clients", href: "/dashboard/clients", icon: Users },
   { label: "Payments", href: "/dashboard/payments", icon: CreditCard },
-  { label: "AI Activity", href: "/dashboard/ai-activity", icon: BotMessageSquare },
+  {
+    label: "AI Activity",
+    href: "/dashboard/ai-activity",
+    icon: BotMessageSquare,
+  },
   { label: "Settings", href: "/dashboard/settings", icon: Settings },
 ];
 
@@ -54,7 +58,12 @@ export function Sidebar() {
         >
           <Sparkles size={18} color="white" />
         </Flex>
-        <Text fontFamily="heading" fontWeight="bold" fontSize="lg" color="text.primary">
+        <Text
+          fontFamily="heading"
+          fontWeight="bold"
+          fontSize="lg"
+          color="text.primary"
+        >
           NexusAI
         </Text>
       </Flex>
@@ -98,7 +107,7 @@ export function Sidebar() {
       {/* Footer */}
       <Box px="3" pt="4" borderTop="1px solid" borderColor="surface.border">
         <Text fontSize="xs" color="text.muted">
-          NexusAI v0.1.0 · Demo
+          NexusAI v0.1.0
         </Text>
       </Box>
     </Box>

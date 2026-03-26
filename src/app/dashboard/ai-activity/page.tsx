@@ -64,27 +64,32 @@ export default async function AIActivityPage() {
         p="5"
       >
         <Flex direction="column" gap="1">
-          {events.map((ev, i) => {
-            const config = eventConfig[ev.type] ?? {
-              icon: BotMessageSquare,
-              color: "var(--text-secondary)",
-              label: "Unknown AI event",
-            };
-            const Icon = config.icon;
+          {events.length === 0 ? (
+            <Text color="text.muted" fontSize="sm" textAlign="center" py="6">
+              No se tiene ningún registro.
+            </Text>
+          ) : (
+            events.map((ev, i) => {
+              const config = eventConfig[ev.type] ?? {
+                icon: BotMessageSquare,
+                color: "var(--text-secondary)",
+                label: "Unknown AI event",
+              };
+              const Icon = config.icon;
 
-            return (
-              <Flex key={ev.id} gap="4" py="3" position="relative">
-                {/* Timeline line */}
-                {i < events.length - 1 && (
-                  <Box
-                    position="absolute"
-                    left="18px"
-                    top="46px"
-                    bottom="-12px"
-                    w="1px"
-                    bg="surface.border"
-                  />
-                )}
+              return (
+                <Flex key={ev.id} gap="4" py="3" position="relative">
+                  {/* Timeline line */}
+                  {i < events.length - 1 && (
+                    <Box
+                      position="absolute"
+                      left="18px"
+                      top="46px"
+                      bottom="-12px"
+                      w="1px"
+                      bg="surface.border"
+                    />
+                  )}
 
                 {/* Icon */}
                 <Flex
@@ -132,7 +137,8 @@ export default async function AIActivityPage() {
                 </Box>
               </Flex>
             );
-          })}
+          })
+          )}
         </Flex>
       </Box>
     </Box>
