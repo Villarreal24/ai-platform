@@ -10,8 +10,8 @@ const statusStyles: Record<string, { bg: string; color: string; label: string }>
   cancelled: { bg: "red.500/15", color: "red.400", label: "Cancelled" },
 };
 
-export default function BookingsPage() {
-  const bookings = getBookings();
+export default async function BookingsPage() {
+  const bookings = await getBookings();
 
   return (
     <Box>

@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import {
+  getClients,
   getDashboardStats,
   getRecentBookings,
   getRecentAIEvents,
@@ -75,10 +76,11 @@ function StatusDot({ status }: { status: string }) {
   );
 }
 
-export default function DashboardPage() {
-  const stats = getDashboardStats();
-  const recentBookings = getRecentBookings(5);
-  const recentAI = getRecentAIEvents(5);
+export default async function DashboardPage() {
+  const clients = await getClients();
+  const stats = await getDashboardStats(clients.length);
+  const recentBookings = await getRecentBookings(5);
+  const recentAI = await getRecentAIEvents(5);
 
   return (
     <Box>

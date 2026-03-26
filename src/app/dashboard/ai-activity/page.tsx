@@ -24,8 +24,8 @@ const eventConfig: Record<AIEventType, { icon: React.ElementType; color: string;
   "agent.response": { icon: MessageCircle, color: "var(--brand-400)", label: "Agent Response" },
 };
 
-export default function AIActivityPage() {
-  const events = getAIEvents();
+export default async function AIActivityPage() {
+  const events = await getAIEvents();
 
   return (
     <Box>
@@ -65,7 +65,11 @@ export default function AIActivityPage() {
       >
         <Flex direction="column" gap="1">
           {events.map((ev, i) => {
-            const config = eventConfig[ev.type];
+            const config = eventConfig[ev.type] ?? {
+              icon: BotMessageSquare,
+              color: "var(--text-secondary)",
+              label: "Unknown AI event",
+            };
             const Icon = config.icon;
 
             return (

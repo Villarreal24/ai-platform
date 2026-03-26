@@ -106,6 +106,33 @@ Open [http://localhost:3000](http://localhost:3000). The root route redirects to
 - Service functions are designed to ease migration to real API calls.
 - It is optimized for demonstrations of capability, UX quality, and business storytelling.
 
+## Supabase + API integration
+
+En esta rama, la aplicación consume datos reales de Supabase mediante endpoints API centralizados. Cada módulo del dashboard tiene su API personalizada y lee datos desde Supabase:
+
+- Bookings: `GET /api/bookings` (datos reales desde Supabase)
+- Clients: `GET /api/clients` (datos reales desde Supabase)
+- AI Activity: `GET /api/ai-events` (datos reales desde Supabase)
+
+El módulo `Payments` aún está pendiente de concretar su API con Supabase en esta rama.
+
+### Environment variables (esenciales)
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=<your-supabase-url>
+SUPABASE_SERVICE_ROLE_KEY=<your-service-role-secret>
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY=<your-anon-public-key>
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+```
+
+### Frontend service layer
+
+- `src/shared/services/data-service.ts`:
+  - `getBookings()` obtiene `/api/bookings`
+  - `getAIEvents()` obtiene `/api/ai-events` y aplica fallback si falla
+  - `getAIEventsByBookingId(bookingId)` filtra por `metadata.bookingId`
+  - `aiAssisted` en bookings se calcula a partir de eventos AI
+
 ## License
 
 This project is licensed under the MIT License. See the [LICENSE](./LICENSE) file for full details.

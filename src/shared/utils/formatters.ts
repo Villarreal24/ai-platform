@@ -18,8 +18,17 @@ export function formatDate(isoDate: string): string {
 }
 
 /** Format time "HH:MM" to 12h string */
-export function formatTime(time: string): string {
-  const [h, m] = time.split(":").map(Number);
+export function formatTime(time: string | undefined): string {
+  if (!time) {
+    return "N/A";
+  }
+
+  const parts = time.split(":");
+  if (parts.length < 2) {
+    return "N/A";
+  }
+
+  const [h, m] = parts.map(Number);
   const period = h >= 12 ? "PM" : "AM";
   const hour = h % 12 || 12;
   return `${hour}:${m.toString().padStart(2, "0")} ${period}`;

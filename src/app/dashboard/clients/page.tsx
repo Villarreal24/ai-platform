@@ -9,8 +9,8 @@ const tagColors: Record<string, { bg: string; color: string }> = {
   new: { bg: "green.500/15", color: "green.400" },
 };
 
-export default function ClientsPage() {
-  const clients = getClients();
+export default async function ClientsPage() {
+  const clients = await getClients();
 
   return (
     <Box>
