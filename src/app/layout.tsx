@@ -20,7 +20,7 @@ const dmSans = DM_Sans({
 export const metadata: Metadata = {
   title: "NexusAI — AI-Powered SaaS Platform",
   description:
-    "Intelligent business management platform with AI-driven bookings, payments, and client orchestration.",
+    "Intelligent business management platform with AI-driven bookings and client orchestration.",
 };
 
 export default function RootLayout({

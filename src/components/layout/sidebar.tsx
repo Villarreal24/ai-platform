@@ -17,7 +17,7 @@ const navItems = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Bookings", href: "/dashboard/bookings", icon: CalendarCheck },
   { label: "Clients", href: "/dashboard/clients", icon: Users },
-  { label: "Payments", href: "/dashboard/payments", icon: CreditCard },
+// { label: "Payments", href: "/dashboard/payments", icon: CreditCard },
   {
     label: "AI Activity",
     href: "/dashboard/ai-activity",

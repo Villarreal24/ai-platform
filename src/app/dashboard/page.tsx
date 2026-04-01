@@ -2,7 +2,7 @@ import { Box, Flex, Grid, Text } from "@chakra-ui/react";
 import {
   Users,
   CalendarCheck,
-  DollarSign,
+  BookOpen,
   BotMessageSquare,
   TrendingUp,
   Clock,
@@ -14,7 +14,7 @@ import {
   getRecentBookings,
   getRecentAIEvents,
 } from "@/shared/services/data-service";
-import { formatCurrency, formatDate, formatTime, timeAgo } from "@/shared/utils/formatters";
+import { formatDate, formatTime, timeAgo } from "@/shared/utils/formatters";
 
 function StatCard({
   label,
@@ -109,9 +109,9 @@ export default async function DashboardPage() {
           accent="brand.400"
         />
         <StatCard
-          label="Revenue (MXN)"
-          value={formatCurrency(stats.totalRevenue)}
-          icon={DollarSign}
+          label="Total Bookings"
+          value={stats.totalBookings}
+          icon={BookOpen}
           accent="brand.400"
         />
         <StatCard

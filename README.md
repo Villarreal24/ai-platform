@@ -2,7 +2,7 @@
 
 An interactive SaaS platform that showcases how AI automation can improve real business operations.
 
-This project combines a functional SaaS-style interface (bookings, clients, payments, and AI activity) with simulated automation workflows to demonstrate operational impact and product value. It is intentionally built as a high-conversion experience rather than a production-grade SaaS backend.
+This project combines a functional SaaS-style interface (bookings, clients, and AI activity) with simulated automation workflows to demonstrate operational impact and product value. It is intentionally built as a high-conversion experience rather than a production-grade SaaS backend.
 
 ## Project Description
 
@@ -10,7 +10,6 @@ The platform presents a dashboard-driven environment where users can explore:
 
 - business metrics and recent operational activity
 - booking and client management workflows
-- payment visibility
 - AI-generated activity signals that mimic automated business assistance
 
 The current implementation uses structured mock data and synchronous service functions so the UI behaves like a real product while remaining simple to extend toward API-backed integrations.
@@ -26,7 +25,7 @@ The current implementation uses structured mock data and synchronous service fun
 
 - Dashboard overview with KPIs and activity panels
 - Bookings management table with status indicators
-- Clients, payments, AI activity, and settings pages
+- Clients, AI activity, and settings pages
 - Reusable app shell with sidebar and top navigation
 - Theme-driven design system using Chakra UI tokens and semantic colors
 - Mock service layer that mirrors API-like signatures for future scalability
@@ -49,7 +48,6 @@ src/
       ai-activity/
       bookings/
       clients/
-      payments/
       settings/
       layout.tsx
       page.tsx
@@ -114,7 +112,6 @@ En esta rama, la aplicación consume datos reales de Supabase mediante endpoints
 - Clients: `GET /api/clients` (datos reales desde Supabase)
 - AI Activity: `GET /api/ai-events` (datos reales desde Supabase)
 
-El módulo `Payments` aún está pendiente de concretar su API con Supabase en esta rama.
 
 ### Environment variables (esenciales)
 
