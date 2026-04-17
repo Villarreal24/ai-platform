@@ -1,5 +1,7 @@
+import { fetchBookingsByWorkspace } from "@/app/api/bookings/_lib/service";
 import { payments } from "@/shared/data/payments";
 import { aiEvents } from "@/shared/data/ai-events";
+import { demoWorkspaceId } from "@/utils/supabase/config";
 import type {
   Booking,
   Client,
@@ -40,13 +42,6 @@ type BookingRow = {
   clients?: {
     name: string;
   } | null;
-};
-
-type GetBookingsApiResponse = {
-  ok: boolean;
-  data?: BookingRow[];
-  meta?: { workspaceId: string; count: number };
-  error?: string;
 };
 
 type AIEventRow = {
@@ -174,29 +169,21 @@ export async function getClientById(id: string): Promise<Client | undefined> {
 }
 
 // ── Bookings ─────────────────────────────────────
+/** Loads bookings from Supabase on the server (no HTTP self-fetch — avoids bad base URLs and matches API behavior). */
 export async function getBookings(): Promise<Booking[]> {
   try {
-    const baseUrl =
-      process.env.NEXT_PUBLIC_SITE_URL ??
-      (process.env.VERCEL_URL
-        ? `https://${process.env.VERCEL_URL}`
-        : "http://localhost:3000");
-
-    const response = await fetch(`${baseUrl}/api/bookings`, {
-      method: "GET",
-      cache: "no-store",
+    const { data, errorMessage } =
+      await fetchBookingsByWorkspace(demoWorkspaceId);
+    if (errorMessage || data == null) {
+      return [];
+    }
+    return data.flatMap((row) => {
+      try {
+        return [mapApiBookingRowToBooking(row)];
+      } catch {
+        return [];
+      }
     });
-
-    if (!response.ok) {
-      return [];
-    }
-
-    const payload = (await response.json()) as GetBookingsApiResponse;
-    if (!payload.ok || !payload.data) {
-      return [];
-    }
-
-    return payload.data.map(mapApiBookingRowToBooking);
   } catch {
     return [];
   }

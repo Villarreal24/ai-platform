@@ -14,7 +14,8 @@ import {
   getRecentBookings,
   getRecentAIEvents,
 } from "@/shared/services/data-service";
-import { formatDate, formatTime, timeAgo } from "@/shared/utils/formatters";
+import { RelativeTime } from "@/components/ui/relative-time";
+import { formatDate, formatTime } from "@/shared/utils/formatters";
 
 function StatCard({
   label,
@@ -218,7 +219,7 @@ export default async function DashboardPage() {
                     {ev.message}
                   </Text>
                   <Text fontSize="xs" color="text.muted" mt="0.5">
-                    {timeAgo(ev.timestamp)}
+                    <RelativeTime timestamp={ev.timestamp} />
                   </Text>
                 </Box>
               </Flex>

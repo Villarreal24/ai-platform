@@ -9,8 +9,8 @@ import {
   Webhook,
   MessageCircle,
 } from "lucide-react";
+import { RelativeTime } from "@/components/ui/relative-time";
 import { getAIEvents } from "@/shared/services/data-service";
-import { timeAgo } from "@/shared/utils/formatters";
 import type { AIEventType } from "@/shared/types";
 
 const eventConfig: Record<AIEventType, { icon: React.ElementType; color: string; label: string }> = {
@@ -123,7 +123,7 @@ export default async function AIActivityPage() {
                       </Text>
                     </Flex>
                     <Text fontSize="xs" color="text.muted">
-                      {timeAgo(ev.timestamp)}
+                      <RelativeTime timestamp={ev.timestamp} />
                     </Text>
                   </Flex>
                   <Text fontSize="sm" color="text.primary">

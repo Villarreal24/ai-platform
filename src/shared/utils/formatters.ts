@@ -8,27 +8,73 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
-/** Format ISO date to readable string */
-export function formatDate(isoDate: string): string {
-  return new Date(isoDate).toLocaleDateString("en-US", {
+/** Format ISO date (or YYYY-MM-DD) to readable string */
+export function formatDate(isoDate: string | undefined): string {
+  if (isoDate == null || String(isoDate).trim() === "") {
+    return "—";
+  }
+  const trimmed = String(isoDate).trim();
+  // Plain calendar dates: parse as UTC so server TZ and browser TZ render the same day (avoids hydration mismatches).
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (ymd) {
+    const y = Number(ymd[1]);
+    const mo = Number(ymd[2]);
+    const day = Number(ymd[3]);
+    const d = new Date(Date.UTC(y, mo - 1, day));
+    if (Number.isNaN(d.getTime())) return "—";
+    return d.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  }
+  const d = new Date(trimmed);
+  if (Number.isNaN(d.getTime())) {
+    return "—";
+  }
+  return d.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
+    timeZone: "UTC",
   });
 }
 
-/** Format time "HH:MM" to 12h string */
-export function formatTime(time: string | undefined): string {
-  if (!time) {
+/** Stable label for SSR + first client paint (UTC — matches server and browser). */
+export function formatDateTimeUtc(isoTimestamp: string | undefined): string {
+  if (isoTimestamp == null || String(isoTimestamp).trim() === "") {
+    return "—";
+  }
+  const d = new Date(isoTimestamp);
+  if (Number.isNaN(d.getTime())) {
+    return "—";
+  }
+  return d.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
+}
+
+/** Format time "HH:MM" to 12h string (safe for missing or non-string values from API) */
+export function formatTime(time: unknown): string {
+  if (time == null || time === "") {
     return "N/A";
   }
-
-  const parts = time.split(":");
+  const s = typeof time === "string" ? time : String(time);
+  const parts = s.split(":");
   if (parts.length < 2) {
     return "N/A";
   }
 
   const [h, m] = parts.map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) {
+    return "N/A";
+  }
   const period = h >= 12 ? "PM" : "AM";
   const hour = h % 12 || 12;
   return `${hour}:${m.toString().padStart(2, "0")} ${period}`;

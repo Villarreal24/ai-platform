@@ -25,61 +25,19 @@ const config = defineConfig({
     },
     semanticTokens: {
       colors: {
-        /* ── Surface semantic tokens (light ↔ dark) ── */
-        "surface.base": {
-          value: {
-            base: "{colors.surfaceLight.base}",
-            _osDark: "{colors.surfaceDark.base}",
-          },
+        /* ── Surface / text: single values (dark palette) so SSR and browser match — no `prefers-color-scheme` branches that diverge on hydration. ── */
+        surface: {
+          base: { value: "{colors.surfaceDark.base}" },
+          raised: { value: "{colors.surfaceDark.raised}" },
+          overlay: { value: "{colors.surfaceDark.overlay}" },
+          border: { value: "{colors.surfaceDark.border}" },
+          borderSubtle: { value: "{colors.surfaceDark.borderSubtle}" },
         },
-        "surface.raised": {
-          value: {
-            base: "{colors.surfaceLight.raised}",
-            _osDark: "{colors.surfaceDark.raised}",
-          },
-        },
-        "surface.overlay": {
-          value: {
-            base: "{colors.surfaceLight.overlay}",
-            _osDark: "{colors.surfaceDark.overlay}",
-          },
-        },
-        "surface.border": {
-          value: {
-            base: "{colors.surfaceLight.border}",
-            _osDark: "{colors.surfaceDark.border}",
-          },
-        },
-        "surface.borderSubtle": {
-          value: {
-            base: "{colors.surfaceLight.borderSubtle}",
-            _osDark: "{colors.surfaceDark.borderSubtle}",
-          },
-        },
-        /* ── Text semantic tokens (light ↔ dark) ── */
-        "text.primary": {
-          value: {
-            base: "{colors.textLight.primary}",
-            _osDark: "{colors.textDark.primary}",
-          },
-        },
-        "text.secondary": {
-          value: {
-            base: "{colors.textLight.secondary}",
-            _osDark: "{colors.textDark.secondary}",
-          },
-        },
-        "text.muted": {
-          value: {
-            base: "{colors.textLight.muted}",
-            _osDark: "{colors.textDark.muted}",
-          },
-        },
-        "text.inverse": {
-          value: {
-            base: "{colors.textLight.inverse}",
-            _osDark: "{colors.textDark.inverse}",
-          },
+        text: {
+          primary: { value: "{colors.textDark.primary}" },
+          secondary: { value: "{colors.textDark.secondary}" },
+          muted: { value: "{colors.textDark.muted}" },
+          inverse: { value: "{colors.textDark.inverse}" },
         },
       },
     },
