@@ -4,46 +4,62 @@ An interactive SaaS platform that showcases how AI automation can improve real b
 
 This project combines a functional SaaS-style interface (bookings, clients, and AI activity) with simulated automation workflows to demonstrate operational impact and product value. It is intentionally built as a high-conversion experience rather than a production-grade SaaS backend.
 
+---
+
 ## Project Description
 
 The platform presents a dashboard-driven environment where users can explore:
 
-- business metrics and recent operational activity
-- booking and client management workflows
+- Business metrics and recent operational activity
+- Booking and client management workflows
 - AI-generated activity signals that mimic automated business assistance
 
-The current implementation uses structured mock data and synchronous service functions so the UI behaves like a real product while remaining simple to extend toward API-backed integrations.
+The current implementation uses structured mock data alongside API endpoints backed by Supabase, structured service functions, and resilient fallback handling so the UI behaves like a real product while remaining simple to extend.
+
+---
 
 ## Objectives
 
 - Demonstrate the business value of AI-assisted automation in a familiar SaaS context
 - Provide a clear, modern UI for stakeholders, demos, and portfolio presentation
 - Keep architecture simple and modular for rapid iteration
-- Enable easy migration from mock data to real APIs in future versions
+- Maintain high code quality, test reliability (TDD), and strict architectural guardrails
+
+---
 
 ## Current Features
 
-- Dashboard overview with KPIs and activity panels
-- Bookings management table with status indicators
-- Clients, AI activity, and settings pages
-- Reusable app shell with sidebar and top navigation
-- Theme-driven design system using Chakra UI tokens and semantic colors
-- Mock service layer that mirrors API-like signatures for future scalability
+- **Dashboard Overview:** KPI metrics and operational activity panels
+- **Bookings Management:** Interactive bookings table with status indicators and AI assistance tracking
+- **Clients & AI Activity:** Client rosters and real-time AI signal feeds
+- **Design System:** Reusable app shell with theme-driven tokens and Chakra UI 3 semantic colors
+- **API & Mock Layer:** Centralized service layer that mirrors production API contracts with graceful offline fallbacks
+
+---
 
 ## Tech Stack
 
-- **Framework:** Next.js 16 (App Router)
-- **UI:** React 19 + Chakra UI 3
-- **Language:** TypeScript
+- **Framework:** Next.js 16 (App Router with React Server Components)
+- **UI & Components:** React 19 + Chakra UI 3
+- **Language:** TypeScript 5 (Strict Mode, Zero `any`)
 - **Icons:** Lucide React
-- **Styling:** Chakra theming + global CSS
-- **Linting:** ESLint (Next.js config)
+- **Styling:** Chakra UI theming + Tailwind CSS 4 + PostCSS
+- **Unit & Integration Testing:** Vitest + React Testing Library + jsdom
+- **End-to-End Testing:** Playwright (Chromium, Firefox, WebKit)
+- **Code Quality & Pre-Commit Hooks:** Gentleman Guardian Angel (GGA) + ESLint
+- **Database & Backend:** Supabase (@supabase/ssr & @supabase/supabase-js)
+
+---
 
 ## Project Structure
 
 ```text
 src/
   app/
+    api/
+      ai-events/
+      bookings/
+      clients/
     dashboard/
       ai-activity/
       bookings/
@@ -60,76 +76,162 @@ src/
       sidebar.tsx
       topbar.tsx
     providers/
+    ui/
   shared/
     data/
     services/
     types/
     utils/
+  test/
+    setup.ts
   theme/
     recipes/
     tokens/
     index.ts
+e2e/
+  smoke.spec.ts
 ```
+
+---
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js 20+ (recommended)
-- npm (or a compatible package manager)
+- [Node.js](https://nodejs.org/) 20+ (recommended) or [Bun](https://bun.sh/) 1.1+
+- Package manager: `bun` (recommended) or `npm`
 
 ### Installation
 
 ```bash
+# Using Bun (recommended)
+bun install
+
+# Using npm
 npm install
+```
+
+### Environment Variables
+
+Create a `.env.local` file in the root directory (refer to `.env.example`):
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://<your-supabase-project>.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY=<your-anon-public-key>
+SUPABASE_SERVICE_ROLE_KEY=<your-service-role-secret>
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
 ### Run in Development
 
 ```bash
+# Using Bun
+bun run dev
+
+# Using npm
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The root route redirects to `/dashboard`.
+Open [http://localhost:3000](http://localhost:3000). The root route automatically redirects to `/dashboard`.
+
+---
 
 ## Available Scripts
 
-- `npm run dev` - start local development server
-- `npm run build` - create production build
-- `npm run start` - run production server
-- `npm run lint` - run ESLint checks
+| Script | Command | Description |
+| :--- | :--- | :--- |
+| `dev` | `next dev --webpack` | Start local development server |
+| `build` | `next build --webpack` | Create optimized production build |
+| `start` | `next start` | Start production server |
+| `lint` | `eslint` | Run ESLint checks across the codebase |
+| `test` | `vitest run` | Run unit and integration tests |
+| `test:watch` | `vitest` | Run unit tests in interactive watch mode |
+| `test:coverage` | `vitest run --coverage` | Run unit tests and generate v8 coverage report |
+| `test:e2e` | `playwright test` | Run end-to-end tests across all configured browsers |
+| `test:e2e:ui` | `playwright test --ui` | Open Playwright interactive UI test runner |
+| `test:e2e:chromium` | `playwright test --project=chromium` | Run E2E tests specifically targeting Chromium |
+| `test:all` | `bun run test && bun run test:e2e` | Run full test suite (Unit + E2E) |
 
-## Notes
+---
 
-- Service functions are designed to ease migration to real API calls.
-- It is optimized for demonstrations of capability, UX quality, and business storytelling.
+## Testing & Quality Assurance
 
-## Supabase + API integration
+The codebase enforces strict test-driven development (TDD) and multi-layered testing to guarantee stability and prevent regressions.
 
-En esta rama, la aplicación consume datos reales de Supabase mediante endpoints API centralizados. Cada módulo del dashboard tiene su API personalizada y lee datos desde Supabase:
+### 1. Unit & Integration Testing (Vitest)
 
-- Bookings: `GET /api/bookings` (datos reales desde Supabase)
-- Clients: `GET /api/clients` (datos reales desde Supabase)
-- AI Activity: `GET /api/ai-events` (datos reales desde Supabase)
+Unit tests focus on domain logic, data services, utilities, and isolated UI components.
 
+- **Configuration:** [`vitest.config.mts`](./vitest.config.mts)
+- **Environment:** `jsdom` with automated browser polyfills (`matchMedia`, `ResizeObserver`, and mock Supabase credentials) configured in [`src/test/setup.ts`](./src/test/setup.ts).
+- **Test File Pattern:** `src/**/*.{test,spec}.{ts,tsx}`
+- **Coverage Policy:** Enforces a minimum **70% threshold** across all metrics (lines, functions, branches, statements) via the v8 coverage provider.
 
-### Environment variables (esenciales)
+```bash
+# Run all unit tests
+bun run test
 
-```env
-NEXT_PUBLIC_SUPABASE_URL=<your-supabase-url>
-SUPABASE_SERVICE_ROLE_KEY=<your-service-role-secret>
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY=<your-anon-public-key>
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
+# Run tests with coverage verification
+bun run test:coverage
 ```
 
-### Frontend service layer
+### 2. End-to-End (E2E) Testing (Playwright)
 
-- `src/shared/services/data-service.ts`:
-  - `getBookings()` obtiene `/api/bookings`
-  - `getAIEvents()` obtiene `/api/ai-events` y aplica fallback si falla
-  - `getAIEventsByBookingId(bookingId)` filtra por `metadata.bookingId`
-  - `aiAssisted` en bookings se calcula a partir de eventos AI
+End-to-end tests validate critical user journeys, navigation flows, and rendering integrity across real browser engines.
+
+- **Configuration:** [`playwright.config.ts`](./playwright.config.ts)
+- **Test Suites:** Located in the [`e2e/`](./e2e) directory (e.g., [`e2e/smoke.spec.ts`](./e2e/smoke.spec.ts)).
+- **Browser Matrix:** Chromium, Firefox, and WebKit.
+- **Built-in Web Server:** Playwright automatically starts the local server (`bun run dev`) on `http://localhost:3000` with simulated mock environment variables when running in local or CI test environments.
+- **Artifacts:** Captures screenshots on failure and traces on first retry.
+
+```bash
+# Run E2E tests across all browsers
+bun run test:e2e
+
+# Run E2E tests in Chromium only (faster execution)
+bun run test:e2e:chromium
+
+# Launch interactive UI mode for debugging
+bun run test:e2e:ui
+```
+
+### 3. Pre-Commit Hooks & Quality Gate (Gentleman Guardian Angel - GGA)
+
+The repository uses **Gentleman Guardian Angel (GGA)** as an automated pre-commit review gatekeeper.
+
+- **Configuration:** [`.gga`](./.gga) and [`.git/hooks/pre-commit`](./.git/hooks/pre-commit)
+- **Rules Definition:** [`AGENTS.md`](./AGENTS.md)
+- **Enforced Standards:**
+  - **TypeScript Discipline:** Strict types, zero `any` allowance, and explicit return types on public services/routes.
+  - **Pillar Architecture:** Strict React Server Component (RSC) vs Client Component leaf boundaries and Container / Presentational separation.
+  - **TDD Coverage:** Verifies unit test presence and coverage thresholds (>70%).
+  - **Git Hygiene:** Enforces conventional commit message standards (`feat:`, `fix:`, `refactor:`, etc.) with zero AI attribution.
+
+```bash
+# Run GGA code review manually against staged changes
+gga run
+```
+
+---
+
+## Supabase & API Integration
+
+The application supports real Supabase data integration through Next.js Route Handlers:
+
+- **Bookings API:** `GET /api/bookings`
+- **Clients API:** `GET /api/clients`
+- **AI Activity API:** `GET /api/ai-events`
+
+### Service Layer & Fallbacks
+
+- **Data Service:** Located at [`src/shared/services/data-service.ts`](./src/shared/services/data-service.ts).
+- **Graceful Fallbacks:** If external Supabase queries fail or credentials are unconfigured, the service layer automatically falls back to structured mock data to maintain continuous UI functionality.
+- **AI Signal Calculations:** `aiAssisted` metadata on bookings is dynamically computed based on associated AI activity events.
+
+---
 
 ## License
 
 This project is licensed under the MIT License. See the [LICENSE](./LICENSE) file for full details.
+
