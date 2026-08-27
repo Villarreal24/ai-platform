@@ -7,3 +7,4 @@ dependencies = []
 
 [tool.uv.workspace]
 members = ["apps/*"]
+exclude = ["apps/web"]
