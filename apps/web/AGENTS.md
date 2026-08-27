@@ -78,3 +78,37 @@ This document defines the engineering standards, architecture guardrails, and qu
   - `docs: <description>` (documentation updates)
   - `chore: <description>` (tooling, dependencies, or maintenance)
 - **No AI Attribution:** Never add "Co-Authored-By", AI watermarks, or tool signatures to commit messages.
+
+---
+
+## 7. Monorepo Context (added on migration to `ai-platform`)
+
+This app now lives inside the `ai-platform` monorepo at `apps/web/`. The Pillars above continue to govern the application source code under `apps/web/src/`. Monorepo-level concerns (workspace orchestration, cross-app contracts, repo-wide conventions) live outside this file.
+
+### Boundaries
+
+- **Owned by this app**: everything under `apps/web/`, including `apps/web/.agents/` (FE skills and agents), `apps/web/src/`, `apps/web/e2e/`, `apps/web/openspec/`, and the engineering standards in this file.
+- **Owned by the API**: `apps/api/`. The web app does NOT import backend code. The API contract is consumed via OpenAPI codegen (see below).
+- **Owned by the monorepo root**: `package.json` (bun workspaces), `pyproject.toml` (uv workspaces), `.gitignore`, `README.md`, and root-level `.agents/` skills.
+
+### API contract
+
+- The backend (`apps/api/`) exposes `GET /openapi.json` as the source of truth for the API surface.
+- This app regenerates typed clients via `bun run generate:api-types` (script: `apps/web/scripts/generate-api-types.ts`). Generated types are NOT hand-edited.
+- If you change a backend endpoint, regenerate from the latest `openapi.json` in the same PR or in a follow-up commit on the same branch.
+
+### Workspaces
+
+- This app is a bun workspace member (`apps/*`). Run commands from the root for cross-app orchestration (`bun run test:web`, `bun run dev:web`), or from `apps/web/` for app-specific work.
+- Do not run `bun install` at the root expecting a separate `node_modules/`; bun hoists to the root.
+
+### Imports and paths
+
+- TypeScript `@/*` paths still resolve to `apps/web/src/*` (this app's `tsconfig.json` is the source of truth for these).
+- Do not introduce imports that cross the app boundary at compile time (e.g., `import { Foo } from "../../api/..."`). If shared types are needed, regenerate them from the API contract.
+
+### Skills and agents
+
+- This app owns its skills under `apps/web/.agents/skills/` (e.g., `nextjs-16-react-19`, `chakra-ui-v3`, `gga-pillars-enforcer`, plus the migrated `supabase` and `supabase-postgres-best-practices`).
+- This app owns its agents under `apps/web/.agents/agents/`.
+- The monorepo-wide registry at the root `.atl/skill-registry.md` is the single index for the whole repo.

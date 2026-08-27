@@ -1,5 +1,5 @@
 {
-  "name": "ai-powered-saas-platform",
+  "name": "@ai-platform/web",
   "version": "0.1.0",
   "private": true,
   "scripts": {

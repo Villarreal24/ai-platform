@@ -1,6 +1,7 @@
 # OpenSpec Configuration
 version: "1.0"
-project: "ai-powered-saas-platform"
+project: "ai-platform"
+app: "web"
 package_manager: "bun"
 
 testing:
