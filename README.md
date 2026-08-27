@@ -44,10 +44,34 @@ uv run fastapi dev main.py
 
 ## Monorepo conventions
 
-Skills and agents live in `.agents/` at the appropriate scope:
+Skills and agents live in `.agents/` at the appropriate scope. Two layers exist, with different discovery mechanisms:
 
-- `.agents/` (root) — monorepo-wide skills (conventions, codegen, cross-cutting review)
-- `apps/web/.agents/` — frontend skills (Next.js, Chakra, GGA, Supabase) and agents
-- `apps/api/.agents/` — backend skills (FastAPI, uv, OpenAPI authoring) and agents
+- **User-level skills** (the global toolchain) — listed in `.atl/skill-registry.md`. Auto-refreshed via `gentle-ai skill-registry refresh --force`.
+- **Project-level skills and agents** (this repo) — listed below. They are not auto-discovered; load them by reading the `SKILL.md` or agent file directly.
 
-Skill registry lives at `.atl/skill-registry.md` (single source for the whole monorepo).
+### Project skills
+
+| Scope | Skill | Purpose |
+| --- | --- | --- |
+| Root (`.agents/skills/`) | `monorepo-conventions` | Boundaries, workspace commands, MCP project name |
+| Root (`.agents/skills/`) | `api-contract-codegen` | Regenerate FE TS types from BE OpenAPI |
+| FE (`apps/web/.agents/skills/`) | `nextjs-16-react-19` | RSC vs `"use client"`, hydration, data fetching |
+| FE (`apps/web/.agents/skills/`) | `chakra-ui-v3` | v3 primitives, theme tokens, presentational vs container |
+| FE (`apps/web/.agents/skills/`) | `gga-pillars-enforcer` | Compressed reminder of the 5 GGA pillars for review |
+| FE (`apps/web/.agents/skills/`) | `supabase` (vendored) | Supabase access patterns and 3 client boundaries |
+| FE (`apps/web/.agents/skills/`) | `supabase-postgres-best-practices` (vendored) | SQL, RLS, and Postgres patterns |
+| BE (`apps/api/.agents/skills/`) | `fastapi-patterns` | Endpoints, Pydantic v2, async, structured envelopes |
+| BE (`apps/api/.agents/skills/`) | `uv-workspace` | uv workspace member patterns and lockfile |
+| BE (`apps/api/.agents/skills/`) | `openapi-authoring` | Write endpoints that produce a good OpenAPI schema |
+| BE (`apps/api/.agents/skills/`) | `python-3-14-modern` | T-strings, deferred annotations, free-threading, JIT |
+
+### Project agents
+
+| Agent | Scope | Loads |
+| --- | --- | --- |
+| `frontend-engineer` | FE | All FE skills + GGA pillars + api-contract-codegen |
+| `nextjs-specialist` | FE | Focused on Next.js 16 / React 19 mechanics |
+| `chakra-ui-specialist` | FE | Focused on v3 components and the design system |
+| `supabase-engineer` | FE | Supabase boundaries, RLS, and SQL patterns |
+
+The BE has an empty `apps/api/.agents/agents/` folder with a `.gitkeep` placeholder. Add BE agents as the BE work scales.
