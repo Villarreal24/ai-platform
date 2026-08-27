@@ -1,0 +1,9 @@
+[project]
+name = "ai-platform-root"
+version = "0.1.0"
+description = "ai-platform monorepo root (workspaces orchestrator)"
+requires-python = ">=3.14"
+dependencies = []
+
+[tool.uv.workspace]
+members = ["apps/*"]

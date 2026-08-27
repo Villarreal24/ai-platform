@@ -1,0 +1,65 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors / IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+.bun/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Testing artifacts
+/coverage
+/test-results/
+/playwright-report/
+/blob-report/
+
+# Env files (NEVER commit secrets)
+.env
+.env.*
+!.env.example
+
+# CodeGraph (auto-generated index, not source)
+/.codegraph/
+
+# Skill registry: index committed, cache ignored
+.atl/.skill-registry.cache.json
+
+# Engram local config
+.engram/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Misc
+*.pem
+.vercel
