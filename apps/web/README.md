@@ -151,8 +151,27 @@ Open [http://localhost:3000](http://localhost:3000). The root route automaticall
 | `test:e2e:ui` | `playwright test --ui` | Open Playwright interactive UI test runner |
 | `test:e2e:chromium` | `playwright test --project=chromium` | Run E2E tests specifically targeting Chromium |
 | `test:all` | `bun run test && bun run test:e2e` | Run full test suite (Unit + E2E) |
+| `generate:api-types` | `bun run scripts/generate-api-types.ts` | Regenerate TS types from the backend OpenAPI schema (requires the API to be running) |
 
 ---
+
+## API Contract (OpenAPI Codegen)
+
+The backend (`apps/api/`) is the single source of truth for the API surface. It exposes `GET /openapi.json` and `GET /docs` (Swagger UI).
+
+When the first backend endpoint is wired into this app, regenerate the typed client:
+
+```bash
+# Terminal 1: start the API
+bun run dev:api
+
+# Terminal 2: regenerate types
+bun run generate:api-types
+```
+
+The script writes the generated types to `src/shared/api/types.ts`. Commit the regenerated file alongside any backend change that affects the contract.
+
+If the API is not reachable, the script fails fast with a clear message instead of generating stale or empty types.
 
 ## Testing & Quality Assurance
 
