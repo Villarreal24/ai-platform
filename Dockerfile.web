@@ -14,11 +14,26 @@ WORKDIR /app
 COPY package.json bun.lock ./
 COPY apps/web/package.json ./apps/web/package.json
 
-RUN bun install --frozen-lockfile
+RUN bun install --frozen-lockfile --linker=hoisted
 
-# Source is bind-mounted at runtime via docker-compose for hot reload.
-# We do NOT COPY apps/web/ here — the volume mount overrides it.
-# This keeps the image build fast and the running container responsive to host edits.
+# Install Playwright browsers (chromium, firefox, webkit). Without this,
+# `bun run test:e2e` fails with "Executable doesn't exist at
+# /root/.cache/ms-playwright/webkit-*/pw_run.sh". The ~400MB of browser
+# binaries are baked into the image so e2e tests work out of the box.
+RUN bunx playwright install --with-deps chromium firefox webkit
+
+# Copy config files that Next.js needs at runtime. Without tsconfig.json with
+# the @/* path alias, Next.js auto-generates an empty tsconfig and module
+# resolution like `@/utils/...` fails. We COPY them at build time so the image
+# is self-contained; volume mounts in docker-compose.yml override the source
+# dirs (src/, public/) for hot reload but leave these configs untouched.
+COPY apps/web/tsconfig.json ./apps/web/tsconfig.json
+COPY apps/web/next.config.ts ./apps/web/next.config.ts
+COPY apps/web/next-env.d.ts ./apps/web/next-env.d.ts
+COPY apps/web/vitest.config.mts ./apps/web/vitest.config.mts
+COPY apps/web/playwright.config.ts ./apps/web/playwright.config.ts
+COPY apps/web/eslint.config.mjs ./apps/web/eslint.config.mjs
+COPY apps/web/postcss.config.mjs ./apps/web/postcss.config.mjs
 
 EXPOSE 3000
 

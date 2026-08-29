@@ -11,13 +11,24 @@ services:
       # Source: bind mount with :delegated for macOS file watch performance
       - ./apps/web/src:/app/apps/web/src:delegated
       - ./apps/web/public:/app/apps/web/public:delegated
-      # Generated: named volumes (container is authoritative)
+      - ./apps/web/e2e:/app/apps/web/e2e:delegated
+      - ./apps/web/test:/app/apps/web/test:delegated 2>/dev/null || true
+      # Generated: named volume (container is authoritative for the build cache)
       - web_next:/app/apps/web/.next
-      - web_node_modules:/app/node_modules
+      # NOTE: We do NOT mount a volume over /app/node_modules. The image's
+      # node_modules (from `bun install --frozen-lockfile` at build time) is the
+      # source of truth. A volume mount here would mask the build-time install
+      # with an empty volume and the FE would crash with "module not found".
     environment:
       - NODE_ENV=development
       - NEXT_PUBLIC_SITE_URL=http://localhost:3000
       - API_URL=http://api:8000
+      # Mock Supabase env (matches the host's .env.local). In production these
+      # come from the Vercel dashboard. The middleware at src/middleware.ts
+      # requires NEXT_PUBLIC_SUPABASE_URL to be set at build time or it crashes.
+      - NEXT_PUBLIC_SUPABASE_URL=https://mock.supabase.co
+      - NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY=mock-publishable-key
+      - SUPABASE_SERVICE_ROLE_KEY=mock-service-role-key
     depends_on:
       api:
         condition: service_healthy
@@ -40,7 +51,8 @@ services:
       - api_venv:/app/.venv
     # Dev override: use fastapi dev (auto-reload) instead of fastapi run (production CMD).
     # The Dockerfile's CMD is production-ready; docker-compose overrides it for dev.
-    command: ["fastapi", "dev", "apps/api/main.py", "--host", "0.0.0.0", "--port", "8000"]
+    # We invoke via `python -m fastapi` to avoid the stale-shebang problem (see Dockerfile).
+    command: ["python", "-m", "fastapi", "dev", "apps/api/main.py", "--host", "0.0.0.0", "--port", "8000"]
     environment:
       - PYTHONUNBUFFERED=1
     healthcheck:
