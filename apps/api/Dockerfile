@@ -23,22 +23,18 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends tini && \
     rm -rf /var/lib/apt/lists/*
 
-# Copy manifests first for layer caching.
-# The root pyproject.toml + uv.lock are needed for workspace resolution.
-# apps/api/pyproject.toml is the actual project manifest.
+# Copy root manifests (for workspace context) and the full api app.
+# We copy the api app entirely here (not just pyproject.toml) so that uv's
+# workspace resolution finds apps/api as a directory member.
 COPY pyproject.toml uv.lock ./
-COPY apps/api/pyproject.toml ./apps/api/pyproject.toml
-COPY apps/api/README.md ./apps/api/README.md
-
-# Resolve third-party dependencies without installing the local project.
-# `--no-install-project` lets us copy source separately in the next step.
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --no-install-project
-
-# Now copy the api source and install the local project into the venv.
 COPY apps/api ./apps/api
+
+# uv quirk: in a workspace, `uv sync` from the root only syncs the root package
+# (which has no deps). To install the api member's deps, we must `cd` into the
+# member directory. Setting VIRTUAL_ENV points the install at the workspace-root
+# venv path so the runtime stage can COPY it without nesting.
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev
+    cd apps/api && VIRTUAL_ENV=/builder/.venv uv sync --frozen --no-dev
 
 # ─── Stage 2: runtime ──────────────────────────────────────
 FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
@@ -73,6 +69,12 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=15s --retries=3 \
 # is required for correct request.client / request.url.scheme behind their proxy.
 # `--workers 4` enables multi-core utilization within the single container.
 # tini ensures proper signal forwarding for graceful shutdown.
-CMD ["tini", "--", "fastapi", "run", "apps/api/main.py", \
+#
+# We invoke via `python -m fastapi` instead of the `fastapi` CLI directly because
+# the venv's bin scripts have shebangs pointing to the BUILDER stage's Python
+# path (`/builder/.venv/bin/python`). After the multi-stage COPY, those paths
+# are stale and exec fails. `python -m` uses the runtime's Python interpreter
+# and finds the installed module correctly.
+CMD ["tini", "--", "python", "-m", "fastapi", "run", "apps/api/main.py", \
      "--host", "0.0.0.0", "--port", "8000", \
      "--workers", "4", "--proxy-headers"]
