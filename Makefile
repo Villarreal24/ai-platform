@@ -36,10 +36,15 @@ logs-web: ## Tail frontend logs
 	docker compose logs -f web
 
 test-web: ## Run frontend unit tests
-	docker compose run --rm web bun run test
+	docker compose run --rm web bun --cwd apps/web test
 
 test-e2e: ## Run frontend e2e tests
-	docker compose run --rm --service-ports web bun run test:e2e
+	# Playwright starts its own Next.js dev server inside the test container
+	# (via the `webServer` block in playwright.config.ts), then navigates to
+	# localhost:3000 inside that container. No service-ports or baseURL
+	# override needed. The dev server in the test container is independent
+	# of any running web service.
+	docker compose run --rm web bun --cwd apps/web test:e2e
 
 test-api: ## Run backend tests (placeholder)
 	@echo "No BE tests yet — add them under apps/api/tests/ when ready."
