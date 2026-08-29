@@ -23,7 +23,45 @@ Monorepo for the ai-platform product. No official product name yet.
 - Frontend pillars: see `apps/web/AGENTS.md` (GGA: Risk, Readability, Resilience, Architecture, Reliability)
 - API contract: the backend owns the source of truth, the frontend regenerates TS types from `/openapi.json` at build time
 
-## Setup
+## Quickstart (with Docker, recommended)
+
+The whole monorepo runs in two containers with full env reproducibility — Python 3.14, bun 1.3.14, and Playwright browsers are all locked in the images.
+
+```bash
+# First time only
+make setup       # builds the Docker images
+
+# Start both services
+make run         # FE on :3000, BE on :8000
+
+# Tail logs
+make logs        # both
+make logs-api    # backend only
+make logs-web    # frontend only
+
+# Stop
+make down
+```
+
+Open:
+- Frontend: http://localhost:3000
+- Backend (Swagger UI): http://localhost:8000/docs
+
+### Useful targets
+
+| Target | What it does |
+| --- | --- |
+| `make help` | List all targets with descriptions |
+| `make build` / `make rebuild` | Build or rebuild Docker images |
+| `make test` | Run all available tests (FE unit + e2e) |
+| `make test-web` / `make test-e2e` | Run a specific test suite |
+| `make lint` | Lint the frontend |
+| `make codegen` | Regenerate FE TS types from BE OpenAPI |
+| `make clean` | Stop services and remove artifacts |
+
+## Setup (without Docker)
+
+If you prefer to run things natively (faster iteration, less container overhead):
 
 ```bash
 # Frontend
@@ -36,6 +74,42 @@ cd apps/api
 uv sync
 uv run fastapi dev main.py
 ```
+
+You will need Python 3.14, bun 1.3+, and `npx playwright install` for the e2e tests. The Docker setup is recommended to avoid version drift across machines.
+
+## Deployment
+
+### Frontend → Vercel
+
+The `vercel.json` at the repo root tells Vercel this is a monorepo:
+
+- **Root Directory**: `apps/web` (read from `vercel.json`)
+- **Framework**: Next.js (auto-detected)
+- **Runtime**: Bun 1.4.x (`bunVersion` field)
+- **Install command**: `bun install --frozen-lockfile` from the repo root
+- **Build command**: `bun run build:web` (the root script)
+- **Output directory**: `apps/web/.next`
+
+To deploy:
+
+1. Import `Villarreal24/ai-platform` from Vercel.
+2. Vercel reads `vercel.json` and configures the build automatically.
+3. Add environment variables from `apps/web/.env.example` in the Vercel dashboard.
+
+Note: Vercel does NOT use `Dockerfile.web`. It has its own Next.js build pipeline.
+
+### Backend → Railway
+
+The Dockerfile at `apps/api/Dockerfile` is production-ready: multi-stage build, non-root user (UID 10001), tini as PID 1 for signal handling, healthcheck, and `fastapi run --workers 4 --proxy-headers`.
+
+To deploy:
+
+1. New Project in Railway → Deploy from GitHub → `Villarreal24/ai-platform`.
+2. Railway detects `apps/api/Dockerfile` automatically (no override needed).
+3. Set environment variables in the Railway dashboard.
+4. The CMD in the Dockerfile runs `tini -- fastapi run ... --workers 4 --proxy-headers`. `--proxy-headers` is required because Railway terminates TLS at their edge.
+
+Note: If you need to tune workers for your Railway plan (e.g., hobby plan with 512MB RAM may need `--workers 2`), override the start command in the Railway dashboard.
 
 ## API contract
 

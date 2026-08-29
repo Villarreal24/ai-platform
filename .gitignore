@@ -49,6 +49,7 @@ env/
 
 # Skill registry: index committed, cache ignored
 .atl/.skill-registry.cache.json
+!.atl/skill-registry.md
 
 # Engram local config
 .engram/

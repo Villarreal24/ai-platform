@@ -1,0 +1,59 @@
+# VCS
+.git
+.gitignore
+
+# Local artifacts (auto-generated, not source)
+.codegraph/
+.atl/.skill-registry.cache.json
+.engram/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+.bun/
+
+# Test artifacts
+coverage/
+test-results/
+playwright-report/
+blob-report/
+
+# Env files (NEVER commit secrets)
+.env
+.env.*
+!.env.example
+
+# Docker itself
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# Skills and docs (not needed in the image)
+openspec/
+*.md
+!apps/api/README.md
+!apps/web/README.md
+
+# Cursor / IDE config
+.cursor/
+.vscode/
+.idea/
+.DS_Store
