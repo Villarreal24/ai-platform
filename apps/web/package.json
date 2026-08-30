@@ -17,9 +17,6 @@
     "generate:api-types": "bun run scripts/generate-api-types.ts"
   },
   "dependencies": {
-    "@chakra-ui/react": "^3.34.0",
-    "@emotion/cache": "^11.14.0",
-    "@emotion/react": "^11.14.0",
     "@supabase/ssr": "^0.9.0",
     "@supabase/supabase-js": "^2.100.0",
     "clsx": "^2",
