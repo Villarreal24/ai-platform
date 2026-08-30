@@ -20,8 +20,72 @@ Monorepo for the ai-platform product. No official product name yet.
 ## Engineering standards
 
 - Commit messages: Conventional Commits, no AI attribution
-- Frontend pillars: see `apps/web/AGENTS.md` (GGA: Risk, Readability, Resilience, Architecture, Reliability)
+- **4R code review (5 GGA pillars)** — see [`/AGENTS.md`](./AGENTS.md). This is the single source of truth for the framework. App-specific overrides live in [`apps/web/AGENTS.md`](./apps/web/AGENTS.md) and [`apps/api/AGENTS.md`](./apps/api/AGENTS.md).
 - API contract: the backend owns the source of truth, the frontend regenerates TS types from `/openapi.json` at build time
+
+### 4R (5 GGA pillars) at a glance
+
+The framework is nicknamed **4R** because four of its five code-review pillars start with "R". Architecture is the fifth.
+
+| Pillar | Nickname | Focus |
+| --- | --- | --- |
+| 1. Risk & Security | R1 | Secrets, auth/authz, input validation, dependency risk, privilege boundaries |
+| 2. Readability & Clean Code | R2 | Naming, single responsibility, type discipline, centralized domain models |
+| 3. Resilience & Error Handling | R3 | No silent failures, structured envelopes, graceful degradation, idempotency |
+| 4. Architecture | A | Layered boundaries, container/presentational, framework-light render mode, cross-app boundaries |
+| 5. Reliability & Testing | R4 | Tests verify behavior, ≥70% coverage, E2E on critical paths, deterministic tests |
+| 6. Commit & Workflow Hygiene | — | Conventional Commits, no AI attribution, issue-linked PRs, branch naming |
+
+### How the framework is enforced
+
+| Layer | Tool | When | Provider |
+| --- | --- | --- | --- |
+| Local pre-push | `scripts/4r-prepush.sh` (installed by `make install-hooks`) | `git push` to `origin` on a conventional branch | One provider per push |
+| CI / PR | `.github/workflows/4r-review.yml` | `pull_request: [opened, synchronize, reopened]` | One provider per repo (default `github:gpt-4o-mini`) |
+| Manual | `make review-4r` or `gga run --pr-mode --diff-only --no-cache` | On demand | Configurable |
+
+Provider resolution (priority order):
+
+1. `GGA_PROVIDER` env var
+2. GitHub repo variable `vars.GGA_PROVIDER`
+3. `PROVIDER=` line in [`/.gga`](./.gga) (default `github:gpt-4o-mini`)
+
+> **The default `github:gpt-4o-mini` uses GitHub Models free tier** — it authenticates with the auto-injected `GITHUB_TOKEN` and runs on the GitHub-hosted runner. **No additional secret is required** for the default to work; the runner minutes are already covered by GitHub's free tier for public repos (and the generous 2,000 min/month quota for private repos).
+
+Supported providers and where their secrets come from:
+
+| `GGA_PROVIDER=` | Wire target | Model | Cost |
+| --- | --- | --- | --- |
+| `github:gpt-4o-mini` (**default**) | `PROVIDER="github:gpt-4o-mini"` | GPT-4o mini | **Free** (GitHub Models) |
+| `github:gpt-4o` | `PROVIDER="github:gpt-4o"` | GPT-4o | Free / paid (rate limits) |
+| `github:Phi-3-medium` | `PROVIDER="github:Phi-3-medium"` | Phi-3 medium | Free |
+| `github:deepseek-r1` | `PROVIDER="github:deepseek-r1"` | DeepSeek R1 | Free |
+| `claude` | `PROVIDER="claude"` | Anthropic Claude | Paid — `ANTHROPIC_API_KEY` |
+| `gpt` | `PROVIDER="codex"` | OpenAI direct | Paid — `OPENAI_API_KEY` |
+| `minimax` | `PROVIDER="minimax:MiniMax-M3"` | MiniMax-M3 | Paid — `MINIMAX_API_KEY` |
+| `kimi-k` | `PROVIDER="opencode:moonshot/kimi-k3"` | Kimi K3 | Paid — `MOONSHOT_API_KEY` |
+
+> The GitHub Models family (`github:*`) is the recommended path for routine PR review. Switch to a paid provider when you need a specific model's reasoning, when GitHub Models rate limits are tight, or when the review needs to call a model you control.
+
+### Discovery by AI tool
+
+Different AI tools load different files. This repo provides all of them so the 4R rules load regardless of which tool is reviewing.
+
+| Tool | File the tool reads | What this repo provides |
+| --- | --- | --- |
+| opencode | `AGENTS.md`, `.agents/` | This repo's root `AGENTS.md` + `.agents/skills/4r-review/` |
+| Claude Code | `CLAUDE.md` | [`CLAUDE.md`](./CLAUDE.md) (`@AGENTS.md`) |
+| Gemini CLI | `GEMINI.md` | [`GEMINI.md`](./GEMINI.md) (`@AGENTS.md`) |
+| Cursor | `.cursorrules`, `.cursor/rules` | [`.cursorrules`](./.cursorrules) (pointer) |
+| GitHub Copilot | `.github/copilot-instructions.md` | [`.github/copilot-instructions.md`](./.github/copilot-instructions.md) (pointer) |
+
+### First-time setup
+
+```bash
+git clone git@github.com:Villarreal24/ai-platform.git
+cd ai-platform
+make setup   # builds Docker images AND installs the 4R pre-push hook
+```
 
 ## Quickstart (with Docker, recommended)
 

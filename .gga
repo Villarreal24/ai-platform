@@ -1,0 +1,53 @@
+# Gentleman Guardian Angel Configuration — ai-platform root
+# https://github.com/your-org/gga
+#
+# This is the CANONICAL GGA config for the whole monorepo. Apps under apps/*
+# (apps/web/.gga, apps/api/.gga) ONLY set FILE_PATTERNS and EXCLUDE_PATTERNS.
+# Everything else (RULES_FILE, PROVIDER, STRICT_MODE, TIMEOUT) is inherited
+# from this root file or overridden via the GGA_PROVIDER env var.
+#
+# Resolution priority:
+#   1. GGA_PROVIDER env var (highest)
+#   2. PROVIDER= line below (canonical default)
+#   3. (CI) vars.GGA_PROVIDER repo variable on GitHub
+
+# AI Provider for GGA review runs.
+# Supported values (use `github:<model>` for the GitHub Models free tier,
+# which uses the auto-injected GITHUB_TOKEN — no extra secret required):
+#
+#   "github:gpt-4o-mini"      GPT-4o mini via GitHub Models (DEFAULT, free tier)
+#   "github:gpt-4o"           GPT-4o via GitHub Models (free tier with limits)
+#   "github:Phi-3-medium"     Phi-3 medium via GitHub Models (free tier)
+#   "github:deepseek-r1"      DeepSeek R1 via GitHub Models (free tier)
+#   "claude"                  Anthropic Claude (PAID — requires ANTHROPIC_API_KEY)
+#   "gpt"                     OpenAI direct (PAID — requires OPENAI_API_KEY)
+#   "codex"                   OpenAI Codex (when wired)
+#   "minimax"                 MiniMax-M3 (PAID — requires MINIMAX_API_KEY)
+#   "kimi-k"                  Moonshot Kimi K3 (PAID — requires MOONSHOT_API_KEY)
+#
+# Set GGA_PROVIDER in your shell to override per-run:
+#   GGA_PROVIDER=claude git push
+PROVIDER="github:gpt-4o-mini"
+
+# File containing the code review rules (the 5 GGA pillars + commit hygiene).
+# This file is the CANONICAL 4R rules. App-specific overrides are appended
+# automatically by the pre-push wrapper when running inside apps/web/ or apps/api/.
+RULES_FILE="AGENTS.md"
+
+# Strict mode: fail if the AI response is ambiguous.
+STRICT_MODE="true"
+
+# Timeout in seconds for AI provider response.
+# Increase for large changesets or slow connections.
+TIMEOUT="300"
+
+# OpenCode provider: optional reasoning effort / variant.
+# Examples: minimal, low, medium, high, max
+# OPENCODE_VARIANT="high"
+
+# OpenCode provider: optional agent profile.
+# Keep this lightweight — agent prompts can add significant token overhead.
+# OPENCODE_AGENT="gga-reviewer"
+
+# Base branch for --pr-mode (auto-detects main/master/develop if empty).
+# PR_BASE_BRANCH="main"

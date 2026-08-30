@@ -24,7 +24,13 @@ Activate when the task is one of:
 - **The API contract flows from BE to FE**: the FE regenerates TS types from `apps/api/openapi.json` via `bun run generate:api-types`. Never hand-edit generated types.
 - **Skills and agents are hybrid-scoped**: root `.agents/` holds monorepo-wide skills; `apps/<app>/.agents/` holds app-specific skills and agents. The root `.atl/skill-registry.md` is the single index for user-level skills.
 - **Conventional Commits only, no AI attribution** in commit messages.
-- **Engineering standards**: FE follows `apps/web/AGENTS.md` (GGA pillars). BE has no equivalent file yet; the per-app agent skills are the closest thing.
+- **Engineering standards — 4R (5 GGA pillars)**:
+  - Canonical rules live at [`/AGENTS.md`](../../AGENTS.md). This file is the single source of truth for the framework; the app-specific `apps/<app>/AGENTS.md` files ONLY add stack overrides.
+  - FE stack overrides: [`apps/web/AGENTS.md`](../../apps/web/AGENTS.md).
+  - BE stack overrides: [`apps/api/AGENTS.md`](../../apps/api/AGENTS.md).
+  - Procedural skill (root): [`.agents/skills/4r-review/`](../../.agents/skills/4r-review/).
+  - When in doubt, the root `/AGENTS.md` wins. Stack overrides that contradict a pillar are bugs, not bypasses.
+- **Discovery by AI tool**: the repo provides `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, and `.github/copilot-instructions.md` so the 4R rules load regardless of which tool is reviewing. All four point at `/AGENTS.md`.
 - **The MCP engram project name is `ai-platform`**. Never reference the old names `ai-powered-saas-platform` or `ai-platform-backend`.
 
 ## Decision Gates
@@ -39,6 +45,9 @@ Activate when the task is one of:
 | Add a new agent | `apps/<app>/.agents/agents/<name>.md` |
 | Add a shared TS library | `packages/<name>/package.json`; add to root `package.json` workspaces |
 | Add a shared Python library | `packages/<name>/pyproject.toml`; consider adding to root `pyproject.toml` workspace members |
+| Add a new app's engineering standards | `apps/<app>/AGENTS.md` as a STACK OVERRIDE of the root `/AGENTS.md`; never redefine the 5 pillars there |
+| Add a new cross-tool discovery file | A pointer at the repo root that loads `/AGENTS.md` (e.g. `CLAUDE.md`, `GEMINI.md`, `.cursorrules`) |
+| Configure the 4R provider for the repo | Set the GitHub repo variable `vars.GGA_PROVIDER` (`claude\|gpt\|minimax\|kimi-k\|deepseek`) — defaults to `minimax` |
 
 ## Execution Steps
 

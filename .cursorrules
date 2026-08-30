@@ -1,0 +1,5 @@
+# Cursor rule for ai-platform
+# This file tells Cursor to load the root 4R rules when working in this repo.
+# Canonical rules: see /AGENTS.md at the repo root.
+
+@/AGENTS.md

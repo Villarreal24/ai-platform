@@ -22,6 +22,7 @@ Last updated: 2026-08-27
 
 | Skill | Trigger / description | Scope | Path |
 | --- | --- | --- | --- |
+| `4r-review` | Trigger: 4R, 4Rs, code review pillars, pre-commit review, PR review, gga, gga review, pillars, review. Run the 4R (5 GGA pillars) code review against any diff in the ai-platform monorepo. | project | `/Users/Luis.Rios/Documents/projects/ai-platform/.agents/skills/4r-review/SKILL.md` |
 | `api-contract-codegen` | Trigger: openapi, codegen, generate api types, regenerate types, /openapi.json, api contract change. Regenerate FE TS types from BE OpenAPI schema. | project | `/Users/Luis.Rios/Documents/projects/ai-platform/.agents/skills/api-contract-codegen/SKILL.md` |
 | `branch-pr` | Create Gentle AI pull requests with issue-first checks. Trigger: creating, opening, or preparing PRs for review. | user | `/Users/Luis.Rios/.config/opencode/skills/branch-pr/SKILL.md` |
 | `chained-pr` | Trigger: PRs over 400 lines, stacked PRs, review slices. Split oversized changes into chained PRs that protect review focus. | user | `/Users/Luis.Rios/.config/opencode/skills/chained-pr/SKILL.md` |
