@@ -33,7 +33,13 @@ export function updateSession(request: NextRequest) {
   });
 
   // Trigger a user retrieval so Supabase can refresh auth cookies when needed.
-  void supabase.auth.getUser();
+  // Only pay the remote Auth round-trip when a session cookie actually exists;
+  // the cookie name embeds the Supabase project ref derived from the API URL.
+  const projectRef = new URL(supabaseUrl).hostname.split(".")[0];
+  const authCookieName = `sb-${projectRef}-auth-token`;
+  if (request.cookies.getAll().some((c) => c.name === authCookieName)) {
+    void supabase.auth.getUser();
+  }
 
   return response;
 }

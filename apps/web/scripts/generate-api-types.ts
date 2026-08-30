@@ -2,10 +2,11 @@
 import { spawn } from "node:child_process";
 import { resolve, dirname } from "node:path";
 import { mkdir } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 
 const API_URL = process.env.API_URL ?? "http://localhost:8000";
 const SCHEMA_URL = `${API_URL}/openapi.json`;
-const HERE = import.meta.dir;
+const HERE = dirname(fileURLToPath(import.meta.url));
 const OUTPUT = resolve(HERE, "../src/shared/api/types.ts");
 
 async function checkApi() {

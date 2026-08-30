@@ -13,6 +13,42 @@ import {
   getAIEventsByBookingId,
   getDashboardStats,
 } from './data-service';
+import { fetchBookingsByWorkspace } from '@/app/api/bookings/_lib/service';
+import { fetchClientsByWorkspace } from '@/app/api/clients/_lib/service';
+import { fetchAIEventsByWorkspace } from '@/app/api/ai-events/_lib/service';
+
+// React.cache() is a passthrough outside a Server Component render (no cache
+// dispatcher), so we install a faithful per-function memoizer to unit-test the
+// request-scoped dedupe contract: repeated calls to a cache()-wrapped fetcher
+// must hit the underlying Supabase service only once.
+const cacheState = vi.hoisted(() => ({
+  store: new WeakMap<object, Map<string, unknown>>(),
+}));
+
+vi.mock('react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react')>();
+
+  function memoizer<Fn extends (...args: unknown[]) => unknown>(fn: Fn): Fn {
+    const wrapped = (...args: Parameters<Fn>): ReturnType<Fn> => {
+      let keyMap = cacheState.store.get(fn as unknown as object);
+      if (!keyMap) {
+        keyMap = new Map();
+        cacheState.store.set(fn as unknown as object, keyMap);
+      }
+      const key = JSON.stringify(args);
+      if (!keyMap.has(key)) {
+        keyMap.set(key, fn(...args));
+      }
+      return keyMap.get(key) as ReturnType<Fn>;
+    };
+    return wrapped as Fn;
+  }
+
+  return {
+    ...actual,
+    cache: memoizer as typeof actual.cache,
+  };
+});
 
 vi.mock('@/app/api/bookings/_lib/service', () => ({
   fetchBookingsByWorkspace: vi.fn().mockResolvedValue({
@@ -44,9 +80,58 @@ vi.mock('@/app/api/bookings/_lib/service', () => ({
   }),
 }));
 
+vi.mock('@/app/api/clients/_lib/service', () => ({
+  fetchClientsByWorkspace: vi.fn().mockResolvedValue({
+    data: [
+      {
+        id: 'c1',
+        workspace_id: '00000000-0000-0000-0000-000000000001',
+        name: 'Jane Doe',
+        email: 'jane@example.com',
+        phone: '123456',
+        created_at: '2026-03-01T00:00:00.000Z',
+      },
+      {
+        id: 'c2',
+        workspace_id: '00000000-0000-0000-0000-000000000001',
+        name: 'John Smith',
+        email: 'john@example.com',
+        phone: null,
+        created_at: '2026-03-02T00:00:00.000Z',
+      },
+    ],
+    errorMessage: null,
+  }),
+}));
+
+vi.mock('@/app/api/ai-events/_lib/service', () => ({
+  fetchAIEventsByWorkspace: vi.fn().mockResolvedValue({
+    data: [
+      {
+        id: 'evt-1',
+        workspace_id: '00000000-0000-0000-0000-000000000001',
+        type: 'booking.created',
+        message: 'New booking created',
+        metadata: { bookingId: 'b1' },
+        created_at: '2026-03-22T10:00:00.000Z',
+      },
+      {
+        id: 'evt-2',
+        workspace_id: '00000000-0000-0000-0000-000000000001',
+        type: 'agent.response',
+        message: 'AI responded',
+        metadata: null,
+        created_at: '2026-03-22T11:00:00.000Z',
+      },
+    ],
+    errorMessage: null,
+  }),
+}));
+
 describe('DataService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    cacheState.store = new WeakMap();
   });
 
   describe('Revenue & Payments', () => {
@@ -84,60 +169,33 @@ describe('DataService', () => {
     });
   });
 
-  describe('Clients API Integration', () => {
-    it('returns client list when API call succeeds', async () => {
-      const mockClientsData = [
-        {
-          id: 'c1',
-          workspace_id: 'w1',
-          name: 'Jane Doe',
-          email: 'jane@example.com',
-          phone: '123456',
-          created_at: '2026-03-01T00:00:00Z',
-        },
-      ];
-
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ ok: true, data: mockClientsData }),
-      } as unknown as Response);
-
+  describe('Clients Service', () => {
+    it('returns client list mapped from fetchClientsByWorkspace rows', async () => {
       const clients = await getClients();
-      expect(clients).toHaveLength(1);
-      expect(clients[0].name).toBe('Jane Doe');
-      expect(clients[0].email).toBe('jane@example.com');
-    });
-
-    it('handles API failure gracefully by returning empty array', async () => {
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: false,
-      } as unknown as Response);
-
-      const clients = await getClients();
-      expect(clients).toEqual([]);
+      expect(clients).toHaveLength(2);
+      expect(clients[0]).toMatchObject({
+        id: 'c1',
+        name: 'Jane Doe',
+        email: 'jane@example.com',
+        phone: '123456',
+      });
+      expect(fetchClientsByWorkspace).toHaveBeenCalledTimes(1);
     });
 
     it('finds client by ID when available', async () => {
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({
-          ok: true,
-          data: [
-            {
-              id: 'client-123',
-              workspace_id: 'w1',
-              name: 'John Smith',
-              email: 'john@example.com',
-              phone: null,
-              created_at: '2026-03-01T00:00:00Z',
-            },
-          ],
-        }),
-      } as unknown as Response);
-
-      const client = await getClientById('client-123');
+      const client = await getClientById('c1');
       expect(client).toBeDefined();
-      expect(client?.name).toBe('John Smith');
+      expect(client?.name).toBe('Jane Doe');
+    });
+
+    it('returns empty array when the service reports an error', async () => {
+      vi.mocked(fetchClientsByWorkspace).mockResolvedValueOnce({
+        data: null,
+        errorMessage: 'query failed',
+      });
+
+      const clients = await getClients();
+      expect(clients).toEqual([]);
     });
   });
 
@@ -168,51 +226,47 @@ describe('DataService', () => {
     });
   });
 
-  describe('AI Events API Integration', () => {
+  describe('AI Events Service', () => {
     it('returns recent AI events bounded by limit', async () => {
-      const mockEvents = [
-        {
-          id: 'evt-1',
-          workspace_id: 'w1',
-          type: 'booking.created',
-          message: 'New booking created',
-          metadata: { bookingId: 'b1' },
-          created_at: '2026-03-22T10:00:00Z',
-        },
-        {
-          id: 'evt-2',
-          workspace_id: 'w1',
-          type: 'agent.response',
-          message: 'AI responded',
-          metadata: null,
-          created_at: '2026-03-22T11:00:00Z',
-        },
-      ];
-
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ ok: true, data: mockEvents }),
-      } as unknown as Response);
-
       const recent = await getRecentAIEvents(1);
       expect(recent).toHaveLength(1);
       expect(recent[0].id).toBe('evt-1');
       expect(recent[0].type).toBe('booking.created');
+    });
 
+    it('filters AI events by booking id', async () => {
       const byBooking = await getAIEventsByBookingId('b1');
       expect(byBooking).toHaveLength(1);
+    });
+
+    it('returns empty array when the service reports an error', async () => {
+      vi.mocked(fetchAIEventsByWorkspace).mockResolvedValueOnce({
+        data: null,
+        errorMessage: 'query failed',
+      });
+
+      const recent = await getRecentAIEvents(1);
+      expect(recent).toEqual([]);
+    });
+  });
+
+  describe('Request-scoped dedupe (React.cache)', () => {
+    it('fetches bookings once across repeated getBookings() calls', async () => {
+      await getBookings();
+      await getBookings();
+      expect(fetchBookingsByWorkspace).toHaveBeenCalledTimes(1);
+    });
+
+    it('dedupes bookings across getDashboardStats internal callers', async () => {
+      await getDashboardStats();
+      expect(fetchBookingsByWorkspace).toHaveBeenCalledTimes(1);
     });
   });
 
   describe('Dashboard Stats Calculation', () => {
-    it('aggregates dashboard metrics correctly', async () => {
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ ok: true, data: [] }),
-      } as unknown as Response);
-
-      const stats = await getDashboardStats(5);
-      expect(stats.totalClients).toBe(5);
+    it('computes totalClients from getClients() without an override', async () => {
+      const stats = await getDashboardStats();
+      expect(stats.totalClients).toBe(2);
       expect(stats.totalBookings).toBe(2);
       expect(stats.upcomingBookings).toBe(1);
       expect(stats.completionRate).toBe(50); // 1 completed out of 2
