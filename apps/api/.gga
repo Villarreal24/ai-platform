@@ -1,0 +1,19 @@
+# apps/api/.gga — Backend scope for the canonical GGA config.
+#
+# The canonical config (PROVIDER, RULES_FILE, STRICT_MODE, TIMEOUT) lives at
+# the monorepo root: /.gga. This file ONLY sets the file patterns GGA should
+# review inside apps/api/. It is loaded by scripts/4r-prepush.sh when the
+# pre-push hook detects that staged changes touch apps/api/.
+#
+# Resolution:
+#   PROVIDER / RULES_FILE / STRICT_MODE / TIMEOUT  →  inherited from root /.gga
+#                                                    or overridden via GGA_PROVIDER
+#   FILE_PATTERNS / EXCLUDE_PATTERNS                →  this file (BE scope only)
+
+# File patterns to include in review (comma-separated).
+# BE sources: Python.
+FILE_PATTERNS="*.py"
+
+# File patterns to exclude from review (comma-separated).
+# Tests, generated artifacts, and virtualenv files are excluded.
+EXCLUDE_PATTERNS="*_test.py,test_*.py,conftest.py,__pycache__/*,*.pyc"

@@ -1,5 +1,6 @@
 .PHONY: help setup build rebuild up run down logs logs-api logs-web \
-        test test-web test-e2e test-api lint codegen clean
+        test test-web test-e2e test-api lint codegen clean \
+        install-hooks review-4r
 
 .DEFAULT_GOAL := help
 
@@ -7,7 +8,13 @@ help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
 
-setup: build ## First-time setup (build Docker images)
+setup: build install-hooks ## First-time setup (build Docker images, install 4R pre-push hook)
+
+install-hooks: ## Install the 4R pre-push git hook
+	./scripts/install-hooks.sh
+
+review-4r: ## Run the 4R code review against the current branch (manual trigger)
+	./scripts/4r-prepush.sh
 
 build: ## Build Docker images
 	docker compose build

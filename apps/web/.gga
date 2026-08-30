@@ -1,65 +1,19 @@
-# Gentleman Guardian Angel Configuration
-# https://github.com/your-org/gga
+# apps/web/.gga — Frontend scope for the canonical GGA config.
+#
+# The canonical config (PROVIDER, RULES_FILE, STRICT_MODE, TIMEOUT) lives at
+# the monorepo root: /.gga. This file ONLY sets the file patterns GGA should
+# review inside apps/web/. It is loaded by scripts/4r-prepush.sh when the
+# pre-push hook detects that staged changes touch apps/web/.
+#
+# Resolution:
+#   PROVIDER / RULES_FILE / STRICT_MODE / TIMEOUT  →  inherited from root /.gga
+#                                                    or overridden via GGA_PROVIDER
+#   FILE_PATTERNS / EXCLUDE_PATTERNS                →  this file (FE scope only)
 
-# AI Provider (required)
-# Options: claude, gemini, codex, opencode, cursor[:model], kilo[:model], kiro, ollama:<model>, lmstudio[:model], github:<model>, minimax[:model]
-# Examples:
-#   PROVIDER="claude"
-#   PROVIDER="gemini"
-#   PROVIDER="codex"
-#   PROVIDER="opencode"
-#   PROVIDER="opencode:anthropic/claude-opus-4-5"
-#   PROVIDER="cursor"
-#   PROVIDER="cursor:composer-2"
-#   PROVIDER="kilo"
-#   PROVIDER="kilo:anthropic/claude-sonnet-4-5"
-#   PROVIDER="kiro"
-#   PROVIDER="ollama:llama3.2"
-#   PROVIDER="ollama:codellama"
-#   PROVIDER="lmstudio"
-#   PROVIDER="lmstudio:qwen2.5-coder-7b-instruct"
-#   PROVIDER="github:gpt-4o"
-#   PROVIDER="github:deepseek-r1"
-#   PROVIDER="minimax"
-#   PROVIDER="minimax:MiniMax-M3"
-PROVIDER="opencode"
-
-# File patterns to include in review (comma-separated)
-# Default: * (all files)
-# Examples:
-#   FILE_PATTERNS="*.ts,*.tsx"
-#   FILE_PATTERNS="*.py"
-#   FILE_PATTERNS="*.go,*.mod"
+# File patterns to include in review (comma-separated).
+# FE sources: TypeScript / TSX / JS / JSX.
 FILE_PATTERNS="*.ts,*.tsx,*.js,*.jsx"
 
-# File patterns to exclude from review (comma-separated)
-# Default: none
-# Examples:
-#   EXCLUDE_PATTERNS="*.test.ts,*.spec.ts"
-#   EXCLUDE_PATTERNS="*_test.go,*.mock.ts"
-EXCLUDE_PATTERNS="*.test.ts,*.spec.ts,*.test.tsx,*.spec.tsx,*.d.ts"
-
-# File containing code review rules
-# Default: AGENTS.md
-RULES_FILE="AGENTS.md"
-
-# Strict mode: fail if AI response is ambiguous
-# Default: true
-STRICT_MODE="true"
-
-# Timeout in seconds for AI provider response
-# Default: 300 (5 minutes)
-# Increase for large changesets or slow connections
-TIMEOUT="300"
-
-# OpenCode provider: optional reasoning effort / variant
-# Examples: minimal, low, medium, high, max
-# OPENCODE_VARIANT="high"
-
-# OpenCode provider: optional agent profile
-# Keep this lightweight. Agent prompts can add significant token overhead.
-# OPENCODE_AGENT="gga-reviewer"
-
-# Base branch for --pr-mode (auto-detects main/master/develop if empty)
-# Default: auto-detect
-# PR_BASE_BRANCH="main"
+# File patterns to exclude from review (comma-separated).
+# Tests, type declarations, and generated artifacts are excluded.
+EXCLUDE_PATTERNS="*.test.ts,*.spec.ts,*.test.tsx,*.spec.tsx,*.d.ts,src/shared/api/types.ts"

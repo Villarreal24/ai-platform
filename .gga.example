@@ -1,0 +1,23 @@
+# .gga.example — Template for ai-platform apps that want to opt out of root config.
+#
+# This is a TEMPLATE. Most apps under apps/* should NOT copy this; they should
+# let the root /.gga + the per-app scope (.gga in the same dir) handle config.
+#
+# Only copy this if your app needs a custom PROVIDER override or different
+# STRICT_MODE/TIMEOUT. In that case, drop the file at apps/<your-app>/.gga
+# and override the fields you need.
+#
+# The canonical config lives at the monorepo root: /.gga
+# See /AGENTS.md for the framework and the provider matrix.
+
+# AI Provider (required) — see root /.gga for the full list of supported values.
+PROVIDER="minimax"
+
+# File containing the code review rules.
+RULES_FILE="../../AGENTS.md"
+
+# Strict mode: fail if the AI response is ambiguous.
+STRICT_MODE="true"
+
+# Timeout in seconds.
+TIMEOUT="300"
