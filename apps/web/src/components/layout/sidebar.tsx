@@ -11,13 +11,13 @@ import {
   Settings,
   Sparkles,
 } from "lucide-react";
-import { Box, Flex, Text } from "@chakra-ui/react";
+import { cn } from "@/lib/utils";
 
 const navItems = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Bookings", href: "/dashboard/bookings", icon: CalendarCheck },
   { label: "Clients", href: "/dashboard/clients", icon: Users },
-// { label: "Payments", href: "/dashboard/payments", icon: CreditCard },
+  // { label: "Payments", href: "/dashboard/payments", icon: CreditCard },
   {
     label: "AI Activity",
     href: "/dashboard/ai-activity",
@@ -30,46 +30,19 @@ export function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <Box
-      as="nav"
-      w="240px"
-      minH="100vh"
-      bg="surface.raised"
-      borderRight="1px solid"
-      borderColor="surface.border"
-      py="6"
-      px="3"
-      position="fixed"
-      top="0"
-      left="0"
-      zIndex="40"
-      display="flex"
-      flexDirection="column"
-    >
+    <nav className="w-60 min-h-screen bg-surface-raised border-r border-surface-border py-6 px-3 fixed top-0 left-0 z-40 flex flex-col">
       {/* Brand */}
-      <Flex align="center" gap="2" px="3" mb="8">
-        <Flex
-          align="center"
-          justify="center"
-          w="8"
-          h="8"
-          borderRadius="lg"
-          bg="brand.500"
-        >
-          <Sparkles size={18} color="white" />
-        </Flex>
-        <Text
-          fontFamily="heading"
-          fontWeight="bold"
-          fontSize="lg"
-          color="text.primary"
-        >
+      <div className="flex items-center gap-2 px-3 mb-8">
+        <div className="flex items-center justify-center w-8 h-8 rounded-xl bg-brand-500">
+          <Sparkles size={18} className="text-white" />
+        </div>
+        <span className="font-display font-bold text-lg text-text-primary">
           NexusAI
-        </Text>
-      </Flex>
+        </span>
+      </div>
 
       {/* Navigation */}
-      <Flex direction="column" gap="1" flex="1">
+      <div className="flex flex-col gap-1 flex-1">
         {navItems.map((item) => {
           const isActive =
             item.href === "/dashboard"
@@ -79,37 +52,30 @@ export function Sidebar() {
 
           return (
             <Link key={item.href} href={item.href}>
-              <Flex
-                align="center"
-                gap="3"
-                px="3"
-                py="2.5"
-                borderRadius="md"
-                fontSize="sm"
-                fontWeight={isActive ? "semibold" : "normal"}
-                color={isActive ? "text.primary" : "text.secondary"}
-                bg={isActive ? "surface.overlay" : "transparent"}
-                _hover={{
-                  bg: isActive ? "surface.overlay" : "surface.borderSubtle",
-                  color: "text.primary",
-                }}
-                transition="all 0.15s ease"
-                cursor="pointer"
+              <div
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm",
+                  isActive
+                    ? "font-semibold text-text-primary bg-surface-overlay"
+                    : "font-normal text-text-secondary",
+                  isActive
+                    ? "hover:bg-surface-overlay"
+                    : "hover:bg-surface-borderSubtle",
+                  "hover:text-text-primary transition-all duration-150 cursor-pointer"
+                )}
               >
                 <Icon size={18} />
-                <Text>{item.label}</Text>
-              </Flex>
+                <span>{item.label}</span>
+              </div>
             </Link>
           );
         })}
-      </Flex>
+      </div>
 
       {/* Footer */}
-      <Box px="3" pt="4" borderTop="1px solid" borderColor="surface.border">
-        <Text fontSize="xs" color="text.muted">
-          NexusAI v0.1.0
-        </Text>
-      </Box>
-    </Box>
+      <div className="px-3 pt-4 border-t border-surface-border">
+        <span className="text-xs text-text-muted">NexusAI v0.1.0</span>
+      </div>
+    </nav>
   );
 }

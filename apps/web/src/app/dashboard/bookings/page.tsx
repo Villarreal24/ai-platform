@@ -1,22 +1,21 @@
-import { Box, Flex, Text } from "@chakra-ui/react";
-
-export const dynamic = "force-dynamic";
-import { CalendarCheck, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { getBookings } from "@/shared/services/data-service";
 import { formatDate, formatTime } from "@/shared/utils/formatters";
+
+export const dynamic = "force-dynamic";
 
 type StatusChip = { bg: string; color: string; label: string };
 
 const statusStyleByKey = new Map<string, StatusChip>([
-  ["confirmed", { bg: "green.500/15", color: "green.400", label: "Confirmed" }],
-  ["pending", { bg: "yellow.500/15", color: "yellow.400", label: "Pending" }],
-  ["completed", { bg: "brand.500/15", color: "brand.400", label: "Completed" }],
-  ["cancelled", { bg: "red.500/15", color: "red.400", label: "Cancelled" }],
+  ["confirmed", { bg: "bg-success-500/15", color: "text-success-400", label: "Confirmed" }],
+  ["pending", { bg: "bg-warning-500/15", color: "text-warning-400", label: "Pending" }],
+  ["completed", { bg: "bg-brand-500/15", color: "text-brand-400", label: "Completed" }],
+  ["cancelled", { bg: "bg-error-500/15", color: "text-error-400", label: "Cancelled" }],
 ]);
 
 const fallbackStatusStyle: StatusChip = {
-  bg: "gray.500/15",
-  color: "gray.400",
+  bg: "bg-neutral-500/15",
+  color: "text-neutral-400",
   label: "Unknown",
 };
 
@@ -40,175 +39,91 @@ export default async function BookingsPage() {
   const bookings = await getBookings();
 
   return (
-    <Box>
-      <Flex align="center" justify="space-between" mb="6">
-        <Box>
-          <Text
-            fontFamily="heading"
-            fontSize="2xl"
-            fontWeight="bold"
-            color="text.primary"
-          >
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <p className="font-display text-2xl font-bold text-text-primary">
             Bookings
-          </Text>
-          <Text fontSize="sm" color="text.secondary" mt="1">
+          </p>
+          <p className="text-sm text-text-secondary mt-1">
             Manage all scheduled and past appointments
-          </Text>
-        </Box>
-        {/* <Flex
-          align="center"
-          gap="2"
-          px="4"
-          py="2"
-          borderRadius="md"
-          bg="brand.500"
-          color="white"
-          fontSize="sm"
-          fontWeight="medium"
-          cursor="pointer"
-          _hover={{ bg: "brand.600" }}
-          transition="all 0.15s"
-        >
-          <CalendarCheck size={16} />
-          <Text>New Booking</Text>
-        </Flex> */}
-      </Flex>
+          </p>
+        </div>
+      </div>
 
       {/* Table */}
-      <Box
-        bg="surface.raised"
-        border="1px solid"
-        borderColor="surface.border"
-        borderRadius="xl"
-        overflow="hidden"
-      >
+      <div className="bg-surface-raised border border-surface-border rounded-2xl overflow-hidden">
         {/* Header */}
-        <Flex
-          px="5"
-          py="3"
-          bg="surface.overlay"
-          borderBottom="1px solid"
-          borderColor="surface.border"
-          gap="4"
-        >
-          <Text
-            flex="1.5"
-            fontSize="xs"
-            fontWeight="semibold"
-            color="text.muted"
-            textTransform="uppercase"
-            letterSpacing="wider"
-          >
+        <div className="flex px-5 py-3 bg-surface-overlay border-b border-surface-border gap-4">
+          <span className="flex-[1.5] text-xs font-semibold text-text-muted uppercase tracking-wider">
             Client
-          </Text>
-          <Text
-            flex="1.5"
-            fontSize="xs"
-            fontWeight="semibold"
-            color="text.muted"
-            textTransform="uppercase"
-            letterSpacing="wider"
-          >
+          </span>
+          <span className="flex-[1.5] text-xs font-semibold text-text-muted uppercase tracking-wider">
             Service
-          </Text>
-          <Text
-            flex="1"
-            fontSize="xs"
-            fontWeight="semibold"
-            color="text.muted"
-            textTransform="uppercase"
-            letterSpacing="wider"
-          >
+          </span>
+          <span className="flex-1 text-xs font-semibold text-text-muted uppercase tracking-wider">
             Date & Time
-          </Text>
-          <Text
-            flex="0.8"
-            fontSize="xs"
-            fontWeight="semibold"
-            color="text.muted"
-            textTransform="uppercase"
-            letterSpacing="wider"
-          >
+          </span>
+          <span className="flex-[0.8] text-xs font-semibold text-text-muted uppercase tracking-wider">
             Status
-          </Text>
-          <Text
-            flex="0.5"
-            fontSize="xs"
-            fontWeight="semibold"
-            color="text.muted"
-            textTransform="uppercase"
-            letterSpacing="wider"
-            textAlign="center"
-          >
+          </span>
+          <span className="flex-[0.5] text-xs font-semibold text-text-muted uppercase tracking-wider text-center">
             AI
-          </Text>
-        </Flex>
+          </span>
+        </div>
 
         {/* Rows */}
         {bookings.length === 0 ? (
-          <Flex px="5" py="10" justify="center" align="center">
-            <Text fontSize="sm" color="text.muted">
+          <div className="flex px-5 py-10 justify-center items-center">
+            <p className="text-sm text-text-muted">
               No bookings yet — data loads from the API when available.
-            </Text>
-          </Flex>
+            </p>
+          </div>
         ) : (
           bookings.map((b) => {
             const style = getStatusStyle(b.status);
             return (
-              <Flex
+              <div
                 key={b.id}
-                px="5"
-                py="3.5"
-                align="center"
-                gap="4"
-                borderBottom="1px solid"
-                borderColor="surface.border"
-                _hover={{ bg: "surface.overlay" }}
-                transition="background 0.1s"
-                cursor="pointer"
+                className="flex px-5 py-3.5 items-center gap-4 border-b border-surface-border hover:bg-surface-overlay transition-colors duration-100 cursor-pointer"
               >
-                <Box flex="1.5">
-                  <Text fontSize="sm" fontWeight="medium" color="text.primary">
+                <div className="flex-[1.5]">
+                  <p className="text-sm font-medium text-text-primary">
                     {b.clientName ?? "—"}
-                  </Text>
-                </Box>
-                <Box flex="1.5">
-                  <Text fontSize="sm" color="text.secondary">
+                  </p>
+                </div>
+                <div className="flex-[1.5]">
+                  <p className="text-sm text-text-secondary">
                     {b.service ?? "—"}
-                  </Text>
-                </Box>
-                <Box flex="1">
-                  <Text fontSize="sm" color="text.secondary">
+                  </p>
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm text-text-secondary">
                     {formatDate(b.date)}
-                  </Text>
-                  <Text fontSize="xs" color="text.muted">
+                  </p>
+                  <p className="text-xs text-text-muted">
                     {formatTime(b.time)}
-                  </Text>
-                </Box>
-                <Box flex="0.8">
-                  <Flex
-                    display="inline-flex"
-                    px="2.5"
-                    py="0.5"
-                    borderRadius="full"
-                    bg={style.bg}
-                    align="center"
+                  </p>
+                </div>
+                <div className="flex-[0.8]">
+                  <span
+                    className={`inline-flex px-2.5 py-0.5 rounded-full ${style.bg} items-center`}
                   >
-                    <Text fontSize="xs" fontWeight="medium" color={style.color}>
+                    <span className={`text-xs font-medium ${style.color}`}>
                       {style.label}
-                    </Text>
-                  </Flex>
-                </Box>
-                <Flex flex="0.5" justify="center">
+                    </span>
+                  </span>
+                </div>
+                <div className="flex flex-[0.5] justify-center">
                   {b.aiAssisted && (
-                    <Sparkles size={14} color="var(--brand-400)" />
+                    <Sparkles size={14} className="text-brand-400" />
                   )}
-                </Flex>
-              </Flex>
+                </div>
+              </div>
             );
           })
         )}
-      </Box>
-    </Box>
+      </div>
+    </div>
   );
 }

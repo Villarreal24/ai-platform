@@ -1,13 +1,12 @@
-import { Box, Flex, Text } from "@chakra-ui/react";
 import { DollarSign, TrendingUp, Clock } from "lucide-react";
 import { getPayments, getTotalRevenue, getPendingRevenue } from "@/shared/services/data-service";
 import { formatCurrency, formatDate } from "@/shared/utils/formatters";
 
 const statusStyles: Record<string, { bg: string; color: string; label: string }> = {
-  paid: { bg: "green.500/15", color: "green.400", label: "Paid" },
-  pending: { bg: "yellow.500/15", color: "yellow.400", label: "Pending" },
-  failed: { bg: "red.500/15", color: "red.400", label: "Failed" },
-  refunded: { bg: "purple.500/15", color: "purple.400", label: "Refunded" },
+  paid: { bg: "bg-success-500/15", color: "text-success-400", label: "Paid" },
+  pending: { bg: "bg-warning-500/15", color: "text-warning-400", label: "Pending" },
+  failed: { bg: "bg-error-500/15", color: "text-error-400", label: "Failed" },
+  refunded: { bg: "bg-neutral-500/15", color: "text-neutral-400", label: "Refunded" },
 };
 
 export default function PaymentsPage() {
@@ -16,156 +15,105 @@ export default function PaymentsPage() {
   const pendingRevenue = getPendingRevenue();
 
   return (
-    <Box>
-      <Box mb="6">
-        <Text fontFamily="heading" fontSize="2xl" fontWeight="bold" color="text.primary">
+    <div>
+      <div className="mb-6">
+        <p className="font-display text-2xl font-bold text-text-primary">
           Payments
-        </Text>
-        <Text fontSize="sm" color="text.secondary" mt="1">
+        </p>
+        <p className="text-sm text-text-secondary mt-1">
           Transaction history and revenue tracking
-        </Text>
-      </Box>
+        </p>
+      </div>
 
       {/* Summary cards */}
-      <Flex gap="4" mb="6">
-        <Box
-          flex="1"
-          bg="surface.raised"
-          border="1px solid"
-          borderColor="surface.border"
-          borderRadius="xl"
-          p="5"
-        >
-          <Flex align="center" gap="2" mb="2">
-            <TrendingUp size={16} color="var(--success)" />
-            <Text fontSize="sm" color="text.secondary">
-              Total Revenue
-            </Text>
-          </Flex>
-          <Text fontFamily="heading" fontSize="2xl" fontWeight="bold" color="text.primary">
+      <div className="flex gap-4 mb-6">
+        <div className="flex-1 bg-surface-raised border border-surface-border rounded-2xl p-5">
+          <div className="flex items-center gap-2 mb-2">
+            <TrendingUp size={16} className="text-success" />
+            <p className="text-sm text-text-secondary">Total Revenue</p>
+          </div>
+          <p className="font-display text-2xl font-bold text-text-primary">
             {formatCurrency(totalRevenue)}
-          </Text>
-        </Box>
-        <Box
-          flex="1"
-          bg="surface.raised"
-          border="1px solid"
-          borderColor="surface.border"
-          borderRadius="xl"
-          p="5"
-        >
-          <Flex align="center" gap="2" mb="2">
-            <Clock size={16} color="var(--warning)" />
-            <Text fontSize="sm" color="text.secondary">
-              Pending
-            </Text>
-          </Flex>
-          <Text fontFamily="heading" fontSize="2xl" fontWeight="bold" color="text.primary">
+          </p>
+        </div>
+        <div className="flex-1 bg-surface-raised border border-surface-border rounded-2xl p-5">
+          <div className="flex items-center gap-2 mb-2">
+            <Clock size={16} className="text-warning" />
+            <p className="text-sm text-text-secondary">Pending</p>
+          </div>
+          <p className="font-display text-2xl font-bold text-text-primary">
             {formatCurrency(pendingRevenue)}
-          </Text>
-        </Box>
-        <Box
-          flex="1"
-          bg="surface.raised"
-          border="1px solid"
-          borderColor="surface.border"
-          borderRadius="xl"
-          p="5"
-        >
-          <Flex align="center" gap="2" mb="2">
-            <DollarSign size={16} color="var(--brand-400)" />
-            <Text fontSize="sm" color="text.secondary">
-              Transactions
-            </Text>
-          </Flex>
-          <Text fontFamily="heading" fontSize="2xl" fontWeight="bold" color="text.primary">
+          </p>
+        </div>
+        <div className="flex-1 bg-surface-raised border border-surface-border rounded-2xl p-5">
+          <div className="flex items-center gap-2 mb-2">
+            <DollarSign size={16} className="text-brand-400" />
+            <p className="text-sm text-text-secondary">Transactions</p>
+          </div>
+          <p className="font-display text-2xl font-bold text-text-primary">
             {payments.length}
-          </Text>
-        </Box>
-      </Flex>
+          </p>
+        </div>
+      </div>
 
       {/* Table */}
-      <Box
-        bg="surface.raised"
-        border="1px solid"
-        borderColor="surface.border"
-        borderRadius="xl"
-        overflow="hidden"
-      >
-        <Flex
-          px="5"
-          py="3"
-          bg="surface.overlay"
-          borderBottom="1px solid"
-          borderColor="surface.border"
-          gap="4"
-        >
-          <Text flex="0.6" fontSize="xs" fontWeight="semibold" color="text.muted" textTransform="uppercase" letterSpacing="wider">
+      <div className="bg-surface-raised border border-surface-border rounded-2xl overflow-hidden">
+        <div className="flex px-5 py-3 bg-surface-overlay border-b border-surface-border gap-4">
+          <span className="flex-[0.6] text-xs font-semibold text-text-muted uppercase tracking-wider">
             ID
-          </Text>
-          <Text flex="1.2" fontSize="xs" fontWeight="semibold" color="text.muted" textTransform="uppercase" letterSpacing="wider">
+          </span>
+          <span className="flex-[1.2] text-xs font-semibold text-text-muted uppercase tracking-wider">
             Client
-          </Text>
-          <Text flex="0.8" fontSize="xs" fontWeight="semibold" color="text.muted" textTransform="uppercase" letterSpacing="wider" textAlign="right">
+          </span>
+          <span className="flex-[0.8] text-xs font-semibold text-text-muted uppercase tracking-wider text-right">
             Amount
-          </Text>
-          <Text flex="0.6" fontSize="xs" fontWeight="semibold" color="text.muted" textTransform="uppercase" letterSpacing="wider">
+          </span>
+          <span className="flex-[0.6] text-xs font-semibold text-text-muted uppercase tracking-wider">
             Method
-          </Text>
-          <Text flex="0.6" fontSize="xs" fontWeight="semibold" color="text.muted" textTransform="uppercase" letterSpacing="wider">
+          </span>
+          <span className="flex-[0.6] text-xs font-semibold text-text-muted uppercase tracking-wider">
             Date
-          </Text>
-          <Text flex="0.6" fontSize="xs" fontWeight="semibold" color="text.muted" textTransform="uppercase" letterSpacing="wider">
+          </span>
+          <span className="flex-[0.6] text-xs font-semibold text-text-muted uppercase tracking-wider">
             Status
-          </Text>
-        </Flex>
+          </span>
+        </div>
 
         {payments.map((p) => {
           const style = statusStyles[p.status];
           return (
-            <Flex
+            <div
               key={p.id}
-              px="5"
-              py="3.5"
-              align="center"
-              gap="4"
-              borderBottom="1px solid"
-              borderColor="surface.border"
-              _hover={{ bg: "surface.overlay" }}
-              transition="background 0.1s"
+              className="flex px-5 py-3.5 items-center gap-4 border-b border-surface-border hover:bg-surface-overlay transition-colors duration-100"
             >
-              <Text flex="0.6" fontSize="xs" color="text.muted" fontFamily="mono">
+              <p className="flex-[0.6] text-xs text-text-muted font-mono">
                 {p.id}
-              </Text>
-              <Text flex="1.2" fontSize="sm" color="text.primary" fontWeight="medium">
+              </p>
+              <p className="flex-[1.2] text-sm text-text-primary font-medium">
                 {p.clientName}
-              </Text>
-              <Text flex="0.8" fontSize="sm" color="text.primary" fontWeight="semibold" textAlign="right">
+              </p>
+              <p className="flex-[0.8] text-sm text-text-primary font-semibold text-right">
                 {formatCurrency(p.amount)}
-              </Text>
-              <Text flex="0.6" fontSize="sm" color="text.secondary">
+              </p>
+              <p className="flex-[0.6] text-sm text-text-secondary">
                 {p.method}
-              </Text>
-              <Text flex="0.6" fontSize="sm" color="text.secondary">
+              </p>
+              <p className="flex-[0.6] text-sm text-text-secondary">
                 {formatDate(p.date)}
-              </Text>
-              <Box flex="0.6">
-                <Flex
-                  display="inline-flex"
-                  px="2.5"
-                  py="0.5"
-                  borderRadius="full"
-                  bg={style.bg}
+              </p>
+              <div className="flex-[0.6]">
+                <span
+                  className={`inline-flex px-2.5 py-0.5 rounded-full ${style.bg}`}
                 >
-                  <Text fontSize="xs" fontWeight="medium" color={style.color}>
+                  <span className={`text-xs font-medium ${style.color}`}>
                     {style.label}
-                  </Text>
-                </Flex>
-              </Box>
-            </Flex>
+                  </span>
+                </span>
+              </div>
+            </div>
           );
         })}
-      </Box>
-    </Box>
+      </div>
+    </div>
   );
 }

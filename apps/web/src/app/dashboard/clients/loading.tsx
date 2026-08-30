@@ -1,120 +1,55 @@
-import { Box, Flex, Grid } from "@chakra-ui/react";
-
 function ClientCardSkeleton() {
   return (
-    <Box
-      bg="surface.raised"
-      border="1px solid"
-      borderColor="surface.border"
-      borderRadius="xl"
-      p="5"
-    >
-      <Flex justify="space-between" align="start" mb="3" gap="3" flexWrap="wrap">
-        <Box flex="1" minW="0">
-          <Box
-            h="5"
-            maxW="200px"
-            bg="surface.overlay"
-            borderRadius="md"
-            className="animate-pulse"
-          />
-          <Flex align="center" gap="1.5" mt="2">
-            <Box w="3" h="3" bg="surface.border" borderRadius="sm" flexShrink={0} className="animate-pulse" />
-            <Box h="3" flex="1" maxW="220px" bg="surface.overlay" borderRadius="sm" className="animate-pulse" />
-          </Flex>
-          <Flex align="center" gap="1.5" mt="2">
-            <Box w="3" h="3" bg="surface.border" borderRadius="sm" flexShrink={0} className="animate-pulse" />
-            <Box h="3" flex="1" maxW="160px" bg="surface.overlay" borderRadius="sm" className="animate-pulse" />
-          </Flex>
-        </Box>
-        <Flex
-          align="center"
-          justify="center"
-          w="10"
-          h="10"
-          borderRadius="full"
-          bg="surface.overlay"
-          flexShrink={0}
-          className="animate-pulse"
-        />
-      </Flex>
+    <div className="bg-surface-raised border border-surface-border rounded-2xl p-5">
+      <div className="flex justify-between items-start mb-3 gap-3 flex-wrap">
+        <div className="flex-1 min-w-0">
+          <div className="h-5 max-w-[200px] bg-surface-overlay rounded-lg animate-pulse" />
+          <div className="flex items-center gap-1.5 mt-2">
+            <div className="w-3 h-3 bg-surface-border rounded-sm shrink-0 animate-pulse" />
+            <div className="h-3 flex-1 max-w-[220px] bg-surface-overlay rounded-sm animate-pulse" />
+          </div>
+          <div className="flex items-center gap-1.5 mt-2">
+            <div className="w-3 h-3 bg-surface-border rounded-sm shrink-0 animate-pulse" />
+            <div className="h-3 flex-1 max-w-[160px] bg-surface-overlay rounded-sm animate-pulse" />
+          </div>
+        </div>
+        <div className="flex items-center justify-center w-10 h-10 rounded-full bg-surface-overlay shrink-0 animate-pulse" />
+      </div>
 
-      <Flex
-        mt="3"
-        pt="3"
-        borderTop="1px solid"
-        borderColor="surface.border"
-        justify="space-between"
-        align={{ base: "stretch", sm: "center" }}
-        gap="3"
-        flexDirection={{ base: "column", sm: "row" }}
-        flexWrap="wrap"
-      >
-        <Flex gap="3" flexWrap="wrap">
+      <div className="flex mt-3 pt-3 border-t border-surface-border justify-between items-stretch sm:items-center gap-3 flex-col sm:flex-row flex-wrap">
+        <div className="flex gap-3 flex-wrap">
           {[1, 2, 3].map((col) => (
-            <Box key={col}>
-              <Box h="3" w="14" bg="surface.border" borderRadius="sm" mb="1" className="animate-pulse" />
-              <Box h="4" w="12" bg="surface.overlay" borderRadius="sm" className="animate-pulse" />
-            </Box>
+            <div key={col}>
+              <div className="h-3 w-14 bg-surface-border rounded-sm mb-1 animate-pulse" />
+              <div className="h-4 w-12 bg-surface-overlay rounded-sm animate-pulse" />
+            </div>
           ))}
-        </Flex>
-        <Flex gap="1.5" flexWrap="wrap">
-          <Box h="6" w="16" bg="surface.overlay" borderRadius="full" className="animate-pulse" />
-          <Box h="6" w="20" bg="surface.overlay" borderRadius="full" className="animate-pulse" />
-        </Flex>
-      </Flex>
-    </Box>
+        </div>
+        <div className="flex gap-1.5 flex-wrap">
+          <div className="h-6 w-16 bg-surface-overlay rounded-full animate-pulse" />
+          <div className="h-6 w-20 bg-surface-overlay rounded-full animate-pulse" />
+        </div>
+      </div>
+    </div>
   );
 }
 
 export default function ClientsLoading() {
   return (
-    <Box>
-      <Flex
-        align={{ base: "flex-start", md: "center" }}
-        justify="space-between"
-        mb="6"
-        gap="4"
-        flexWrap="wrap"
-      >
-        <Box flex="1" minW={{ base: "full", md: "200px" }}>
-          <Box
-            h="8"
-            maxW="160px"
-            bg="surface.overlay"
-            borderRadius="md"
-            className="animate-pulse"
-          />
-          <Box
-            h="4"
-            maxW="260px"
-            mt="2"
-            bg="surface.overlay"
-            borderRadius="md"
-            className="animate-pulse"
-          />
-        </Box>
-        <Box
-          h="10"
-          w={{ base: "full", sm: "140px" }}
-          maxW="100%"
-          bg="surface.overlay"
-          borderRadius="md"
-          className="animate-pulse"
-        />
-      </Flex>
+    <div>
+      <div className="flex items-start md:items-center justify-between mb-6 gap-4 flex-wrap">
+        <div className="flex-1 min-w-full md:min-w-[200px]">
+          <div className="h-8 max-w-[160px] bg-surface-overlay rounded-lg animate-pulse" />
+          <div className="h-4 max-w-[260px] mt-2 bg-surface-overlay rounded-lg animate-pulse" />
+        </div>
+        <div className="h-10 w-full sm:w-[140px] max-w-full bg-surface-overlay rounded-lg animate-pulse" />
+      </div>
 
-      <Grid
-        templateColumns={{
-          base: "1fr",
-          md: "repeat(2, 1fr)",
-        }}
-        gap="4"
-      >
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {[1, 2, 3, 4, 5, 6].map((i) => (
           <ClientCardSkeleton key={i} />
         ))}
-      </Grid>
-    </Box>
+      </div>
+    </div>
   );
 }

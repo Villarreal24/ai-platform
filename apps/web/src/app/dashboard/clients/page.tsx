@@ -1,155 +1,110 @@
-import { Box, Flex, Grid, Text } from "@chakra-ui/react";
 import { Users, Mail, Phone, Tag } from "lucide-react";
 import { getClients } from "@/shared/services/data-service";
 import { formatCurrency, formatDate } from "@/shared/utils/formatters";
 
 const tagColors: Record<string, { bg: string; color: string }> = {
-  vip: { bg: "yellow.500/15", color: "yellow.400" },
-  recurring: { bg: "brand.500/15", color: "brand.400" },
-  new: { bg: "green.500/15", color: "green.400" },
+  vip: { bg: "bg-warning-500/15", color: "text-warning-400" },
+  recurring: { bg: "bg-brand-500/15", color: "text-brand-400" },
+  new: { bg: "bg-success-500/15", color: "text-success-400" },
 };
 
 export default async function ClientsPage() {
   const clients = await getClients();
 
   return (
-    <Box>
-      <Flex align="center" justify="space-between" mb="6">
-        <Box>
-          <Text fontFamily="heading" fontSize="2xl" fontWeight="bold" color="text.primary">
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <p className="font-display text-2xl font-bold text-text-primary">
             Clients
-          </Text>
-          <Text fontSize="sm" color="text.secondary" mt="1">
+          </p>
+          <p className="text-sm text-text-secondary mt-1">
             Your client directory — {clients.length} total
-          </Text>
-        </Box>
-        <Flex
-          align="center"
-          gap="2"
-          px="4"
-          py="2"
-          borderRadius="md"
-          bg="brand.500"
-          color="white"
-          fontSize="sm"
-          fontWeight="medium"
-          cursor="pointer"
-          _hover={{ bg: "brand.600" }}
-          transition="all 0.15s"
-        >
+          </p>
+        </div>
+        <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-brand-500 text-white text-sm font-medium cursor-pointer hover:bg-brand-600 transition-all duration-150">
           <Users size={16} />
-          <Text>Add Client</Text>
-        </Flex>
-      </Flex>
+          <span>Add Client</span>
+        </div>
+      </div>
 
-      <Grid templateColumns="repeat(2, 1fr)" gap="4">
+      <div className="grid grid-cols-2 gap-4">
         {clients.map((c) => (
-          <Box
+          <div
             key={c.id}
-            bg="surface.raised"
-            border="1px solid"
-            borderColor="surface.border"
-            borderRadius="xl"
-            p="5"
-            _hover={{ borderColor: "brand.500/30", transform: "translateY(-1px)" }}
-            transition="all 0.2s"
-            cursor="pointer"
+            className="bg-surface-raised border border-surface-border rounded-2xl p-5 hover:border-brand-500/30 hover:-translate-y-px transition-all duration-200 cursor-pointer"
           >
-            <Flex justify="space-between" align="start" mb="3">
-              <Box>
-                <Text fontSize="md" fontWeight="semibold" color="text.primary">
+            <div className="flex justify-between items-start mb-3">
+              <div>
+                <p className="text-base font-semibold text-text-primary">
                   {c.name}
-                </Text>
-                <Flex align="center" gap="1.5" mt="1">
-                  <Mail size={12} color="var(--text-muted)" />
-                  <Text fontSize="xs" color="text.muted">
-                    {c.email}
-                  </Text>
-                </Flex>
-                <Flex align="center" gap="1.5" mt="0.5">
-                  <Phone size={12} color="var(--text-muted)" />
-                  <Text fontSize="xs" color="text.muted">
-                    {c.phone}
-                  </Text>
-                </Flex>
-              </Box>
-              <Flex
-                align="center"
-                justify="center"
-                w="10"
-                h="10"
-                borderRadius="full"
-                bg="brand.600"
-              >
-                <Text fontSize="sm" fontWeight="semibold" color="white">
+                </p>
+                <div className="flex items-center gap-1.5 mt-1">
+                  <Mail size={12} className="text-text-muted" />
+                  <p className="text-xs text-text-muted">{c.email}</p>
+                </div>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <Phone size={12} className="text-text-muted" />
+                  <p className="text-xs text-text-muted">{c.phone}</p>
+                </div>
+              </div>
+              <div className="flex items-center justify-center w-10 h-10 rounded-full bg-brand-600">
+                <span className="text-sm font-semibold text-white">
                   {c.name
                     .split(" ")
                     .slice(0, 2)
                     .map((n) => n[0])
                     .join("")}
-                </Text>
-              </Flex>
-            </Flex>
+                </span>
+              </div>
+            </div>
 
-            <Flex
-              mt="3"
-              pt="3"
-              borderTop="1px solid"
-              borderColor="surface.border"
-              justify="space-between"
-              align="center"
-            >
-              <Flex gap="3">
-                <Box>
-                  <Text fontSize="xs" color="text.muted">
-                    Bookings
-                  </Text>
-                  <Text fontSize="sm" fontWeight="semibold" color="text.primary">
+            <div className="mt-3 pt-3 border-t border-surface-border flex justify-between items-center">
+              <div className="flex gap-3">
+                <div>
+                  <p className="text-xs text-text-muted">Bookings</p>
+                  <p className="text-sm font-semibold text-text-primary">
                     {c.bookingsCount}
-                  </Text>
-                </Box>
-                <Box>
-                  <Text fontSize="xs" color="text.muted">
-                    Spent
-                  </Text>
-                  <Text fontSize="sm" fontWeight="semibold" color="text.primary">
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-text-muted">Spent</p>
+                  <p className="text-sm font-semibold text-text-primary">
                     {formatCurrency(c.totalSpent)}
-                  </Text>
-                </Box>
-                <Box>
-                  <Text fontSize="xs" color="text.muted">
-                    Last Visit
-                  </Text>
-                  <Text fontSize="sm" fontWeight="semibold" color="text.primary">
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-text-muted">Last Visit</p>
+                  <p className="text-sm font-semibold text-text-primary">
                     {c.lastVisit ? formatDate(c.lastVisit) : "—"}
-                  </Text>
-                </Box>
-              </Flex>
-              <Flex gap="1.5">
+                  </p>
+                </div>
+              </div>
+              <div className="flex gap-1.5">
                 {c.tags.map((tag) => {
-                  const tc = tagColors[tag] ?? { bg: "surface.overlay", color: "text.muted" };
+                  const tc = tagColors[tag] ?? {
+                    bg: "bg-surface-overlay",
+                    color: "text-text-muted",
+                  };
                   return (
-                    <Flex
+                    <div
                       key={tag}
-                      px="2"
-                      py="0.5"
-                      borderRadius="full"
-                      bg={tc.bg}
-                      align="center"
-                      gap="1"
+                      className={`px-2 py-0.5 rounded-full ${tc.bg} flex items-center gap-1`}
                     >
-                      <Tag size={10} color={`var(--${tc.color.replace(".", "-")})`} />
-                      <Text fontSize="xs" fontWeight="medium" color={tc.color} textTransform="capitalize">
+                      <Tag size={10} className={tc.color} />
+                      <span
+                        className={`text-xs font-medium ${tc.color} capitalize`}
+                      >
                         {tag}
-                      </Text>
-                    </Flex>
+                      </span>
+                    </div>
                   );
                 })}
-              </Flex>
-            </Flex>
-          </Box>
+              </div>
+            </div>
+          </div>
         ))}
-      </Grid>
-    </Box>
+      </div>
+    </div>
   );
 }

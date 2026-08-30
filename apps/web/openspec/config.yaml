@@ -27,6 +27,6 @@ architecture:
   framework: "next.js"
   version: "16"
   rendering: "app-router"
-  ui_library: "chakra-ui-v3"
+  ui_library: "tailwind-v4-shadcn"
   css: "tailwindcss-v4"
   database: "supabase"

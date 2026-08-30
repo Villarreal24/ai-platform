@@ -1,104 +1,27 @@
-"use client";
-
-import { Bell, Search } from "lucide-react";
-import { Box, Flex, Text, Input } from "@chakra-ui/react";
+import { Bell } from "lucide-react";
 
 export function TopBar() {
   return (
-    <Flex
-      as="header"
-      h="16"
-      align="center"
-      justify="space-between"
-      px="6"
-      bg="surface.raised"
-      borderBottom="1px solid"
-      borderColor="surface.border"
-      position="sticky"
-      top="0"
-      zIndex="30"
-    >
-      {/* Search */}
-      {/* <Flex
-        align="center"
-        gap="2"
-        bg="surface.overlay"
-        borderRadius="md"
-        px="3"
-        py="2"
-        w="320px"
-        border="1px solid"
-        borderColor="surface.border"
-      >
-        <Search size={16} color="var(--text-muted)" />
-        <Input
-          placeholder="Search clients, bookings..."
-          variant="flushed"
-          fontSize="sm"
-          color="text.primary"
-          _placeholder={{ color: "text.muted" }}
-        />
-      </Flex> */}
-
+    <header className="flex h-16 items-center justify-between px-6 bg-surface-raised border-b border-surface-border sticky top-0 z-30">
       {/* Right side */}
-      <Flex align="center" gap="4" ml="auto">
+      <div className="flex items-center gap-4 ml-auto">
         {/* Demo badge */}
-        <Box
-          px="2.5"
-          py="1"
-          borderRadius="full"
-          bg="brand.500/15"
-          border="1px solid"
-          borderColor="brand.500/30"
-        >
-          <Text fontSize="xs" fontWeight="medium" color="brand.400">
-            Demo Mode
-          </Text>
-        </Box>
+        <div className="px-2.5 py-1 rounded-full bg-brand-500/15 border border-brand-500/30">
+          <span className="text-xs font-medium text-brand-400">Demo Mode</span>
+        </div>
 
         {/* Notifications */}
-        <Flex
-          align="center"
-          justify="center"
-          w="9"
-          h="9"
-          borderRadius="md"
-          bg="surface.overlay"
-          border="1px solid"
-          borderColor="surface.border"
-          cursor="pointer"
-          position="relative"
-          _hover={{ bg: "surface.border" }}
-          transition="all 0.15s ease"
-        >
-          <Bell size={18} color="var(--text-secondary)" />
+        <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-surface-overlay border border-surface-border cursor-pointer relative hover:bg-surface-border transition-all duration-150">
+          <Bell size={18} className="text-text-secondary" />
           {/* Notification dot */}
-          <Box
-            position="absolute"
-            top="1.5"
-            right="1.5"
-            w="2"
-            h="2"
-            borderRadius="full"
-            bg="brand.400"
-          />
-        </Flex>
+          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-brand-400" />
+        </div>
 
         {/* Avatar */}
-        <Flex
-          align="center"
-          justify="center"
-          w="9"
-          h="9"
-          borderRadius="full"
-          bg="brand.600"
-          cursor="pointer"
-        >
-          <Text fontSize="sm" fontWeight="semibold" color="white">
-            AV
-          </Text>
-        </Flex>
-      </Flex>
-    </Flex>
+        <div className="flex items-center justify-center w-9 h-9 rounded-full bg-brand-600 cursor-pointer">
+          <span className="text-sm font-semibold text-white">AV</span>
+        </div>
+      </div>
+    </header>
   );
 }

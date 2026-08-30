@@ -1,19 +1,14 @@
-"use client";
-
-import { Box, Flex } from "@chakra-ui/react";
 import { Sidebar } from "./sidebar";
 import { TopBar } from "./topbar";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
-    <Flex minH="100vh">
+    <div className="flex min-h-screen">
       <Sidebar />
-      <Box ml="240px" flex="1" minH="100vh" bg="surface.base">
+      <div className="ml-60 flex-1 min-h-screen bg-surface-base">
         <TopBar />
-        <Box as="main" p="6" maxW="1400px">
-          {children}
-        </Box>
-      </Box>
-    </Flex>
+        <main className="p-6 max-w-[1600px]">{children}</main>
+      </div>
+    </div>
   );
 }

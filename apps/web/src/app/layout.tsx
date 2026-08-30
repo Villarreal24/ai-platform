@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Space_Grotesk, DM_Sans } from "next/font/google";
-import { AppProviders } from "@/components/providers/chakra-provider";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -35,7 +34,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body suppressHydrationWarning className="min-h-screen bg-surface-base text-text-primary antialiased">
-        <AppProviders>{children}</AppProviders>
+        {children}
       </body>
     </html>
   );
