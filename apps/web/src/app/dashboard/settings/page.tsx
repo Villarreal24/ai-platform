@@ -1,4 +1,3 @@
-import { Box, Flex, Text } from "@chakra-ui/react";
 import { Settings as SettingsIcon, Globe, Bell, Shield, Palette } from "lucide-react";
 
 function SettingSection({
@@ -13,73 +12,43 @@ function SettingSection({
   children: React.ReactNode;
 }) {
   return (
-    <Box
-      bg="surface.raised"
-      border="1px solid"
-      borderColor="surface.border"
-      borderRadius="xl"
-      p="5"
-    >
-      <Flex align="center" gap="3" mb="3">
-        <Flex
-          align="center"
-          justify="center"
-          w="9"
-          h="9"
-          borderRadius="lg"
-          bg="surface.overlay"
-          border="1px solid"
-          borderColor="surface.border"
-        >
-          <Icon size={16} color="var(--text-secondary)" />
-        </Flex>
-        <Box>
-          <Text fontWeight="semibold" color="text.primary">
-            {title}
-          </Text>
-          <Text fontSize="xs" color="text.muted">
-            {description}
-          </Text>
-        </Box>
-      </Flex>
+    <div className="bg-surface-raised border border-surface-border rounded-2xl p-5">
+      <div className="flex items-center gap-3 mb-3">
+        <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-surface-overlay border border-surface-border">
+          <Icon size={16} className="text-text-secondary" />
+        </div>
+        <div>
+          <p className="font-semibold text-text-primary">{title}</p>
+          <p className="text-xs text-text-muted">{description}</p>
+        </div>
+      </div>
       {children}
-    </Box>
+    </div>
   );
 }
 
 function SettingRow({ label, value }: { label: string; value: string }) {
   return (
-    <Flex
-      justify="space-between"
-      align="center"
-      py="2.5"
-      borderBottom="1px solid"
-      borderColor="surface.border"
-      _last={{ borderBottom: "none" }}
-    >
-      <Text fontSize="sm" color="text.secondary">
-        {label}
-      </Text>
-      <Text fontSize="sm" color="text.primary" fontWeight="medium">
-        {value}
-      </Text>
-    </Flex>
+    <div className="flex justify-between items-center py-2.5 border-b border-surface-border last:border-b-0">
+      <p className="text-sm text-text-secondary">{label}</p>
+      <p className="text-sm text-text-primary font-medium">{value}</p>
+    </div>
   );
 }
 
 export default function SettingsPage() {
   return (
-    <Box>
-      <Box mb="6">
-        <Text fontFamily="heading" fontSize="2xl" fontWeight="bold" color="text.primary">
+    <div>
+      <div className="mb-6">
+        <p className="font-display text-2xl font-bold text-text-primary">
           Settings
-        </Text>
-        <Text fontSize="sm" color="text.secondary" mt="1">
+        </p>
+        <p className="text-sm text-text-secondary mt-1">
           Platform configuration and preferences
-        </Text>
-      </Box>
+        </p>
+      </div>
 
-      <Flex direction="column" gap="4">
+      <div className="flex flex-col gap-4">
         <SettingSection
           title="General"
           description="Basic platform settings"
@@ -122,7 +91,7 @@ export default function SettingsPage() {
           <SettingRow label="Sidebar" value="Expanded" />
           <SettingRow label="Display Font" value="Space Grotesk" />
         </SettingSection>
-      </Flex>
-    </Box>
+      </div>
+    </div>
   );
 }

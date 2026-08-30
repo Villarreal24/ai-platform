@@ -1,4 +1,3 @@
-import { Box, Flex, Text } from "@chakra-ui/react";
 import {
   BotMessageSquare,
   CalendarCheck,
@@ -14,133 +13,89 @@ import { getAIEvents } from "@/shared/services/data-service";
 import type { AIEventType } from "@/shared/types";
 
 const eventConfig: Record<AIEventType, { icon: React.ElementType; color: string; label: string }> = {
-  "booking.created": { icon: CalendarCheck, color: "var(--brand-400)", label: "Booking Created" },
-  "booking.confirmed": { icon: CalendarCheck, color: "var(--success)", label: "Booking Confirmed" },
-  "booking.reminder": { icon: Bell, color: "var(--warning)", label: "Reminder Sent" },
-  "client.followup": { icon: UserCheck, color: "var(--brand-400)", label: "Client Follow-up" },
-  "payment.processed": { icon: CreditCard, color: "var(--success)", label: "Payment Processed" },
-  "workflow.triggered": { icon: Workflow, color: "var(--brand-400)", label: "Workflow Triggered" },
-  "webhook.received": { icon: Webhook, color: "var(--text-secondary)", label: "Webhook Received" },
-  "agent.response": { icon: MessageCircle, color: "var(--brand-400)", label: "Agent Response" },
+  "booking.created": { icon: CalendarCheck, color: "text-brand-400", label: "Booking Created" },
+  "booking.confirmed": { icon: CalendarCheck, color: "text-success", label: "Booking Confirmed" },
+  "booking.reminder": { icon: Bell, color: "text-warning", label: "Reminder Sent" },
+  "client.followup": { icon: UserCheck, color: "text-brand-400", label: "Client Follow-up" },
+  "payment.processed": { icon: CreditCard, color: "text-success", label: "Payment Processed" },
+  "workflow.triggered": { icon: Workflow, color: "text-brand-400", label: "Workflow Triggered" },
+  "webhook.received": { icon: Webhook, color: "text-text-secondary", label: "Webhook Received" },
+  "agent.response": { icon: MessageCircle, color: "text-brand-400", label: "Agent Response" },
 };
 
 export default async function AIActivityPage() {
   const events = await getAIEvents();
 
   return (
-    <Box>
-      <Flex align="center" justify="space-between" mb="6">
-        <Box>
-          <Text fontFamily="heading" fontSize="2xl" fontWeight="bold" color="text.primary">
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <p className="font-display text-2xl font-bold text-text-primary">
             AI Activity
-          </Text>
-          <Text fontSize="sm" color="text.secondary" mt="1">
+          </p>
+          <p className="text-sm text-text-secondary mt-1">
             Real-time feed of AI agent actions and workflow events
-          </Text>
-        </Box>
-        <Flex
-          align="center"
-          gap="2"
-          px="3"
-          py="1.5"
-          borderRadius="full"
-          bg="brand.500/10"
-          border="1px solid"
-          borderColor="brand.500/20"
-        >
-          <Box w="2" h="2" borderRadius="full" bg="brand.400" />
-          <Text fontSize="xs" fontWeight="medium" color="brand.400">
-            Live
-          </Text>
-        </Flex>
-      </Flex>
+          </p>
+        </div>
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-500/10 border border-brand-500/20">
+          <span className="w-2 h-2 rounded-full bg-brand-400" />
+          <span className="text-xs font-medium text-brand-400">Live</span>
+        </div>
+      </div>
 
       {/* Timeline */}
-      <Box
-        bg="surface.raised"
-        border="1px solid"
-        borderColor="surface.border"
-        borderRadius="xl"
-        p="5"
-      >
-        <Flex direction="column" gap="1">
+      <div className="bg-surface-raised border border-surface-border rounded-2xl p-5">
+        <div className="flex flex-col gap-1">
           {events.length === 0 ? (
-            <Text color="text.muted" fontSize="sm" textAlign="center" py="6">
+            <p className="text-text-muted text-sm text-center py-6">
               No se tiene ningún registro.
-            </Text>
+            </p>
           ) : (
             events.map((ev, i) => {
               const config = eventConfig[ev.type] ?? {
                 icon: BotMessageSquare,
-                color: "var(--text-secondary)",
+                color: "text-text-secondary",
                 label: "Unknown AI event",
               };
               const Icon = config.icon;
 
               return (
-                <Flex key={ev.id} gap="4" py="3" position="relative">
+                <div key={ev.id} className="flex gap-4 py-3 relative">
                   {/* Timeline line */}
                   {i < events.length - 1 && (
-                    <Box
-                      position="absolute"
-                      left="18px"
-                      top="46px"
-                      bottom="-12px"
-                      w="1px"
-                      bg="surface.border"
-                    />
+                    <div className="absolute left-[18px] top-[46px] bottom-[-12px] w-px bg-surface-border" />
                   )}
 
-                {/* Icon */}
-                <Flex
-                  align="center"
-                  justify="center"
-                  w="9"
-                  h="9"
-                  borderRadius="lg"
-                  bg="surface.overlay"
-                  border="1px solid"
-                  borderColor="surface.border"
-                  flexShrink={0}
-                  zIndex="1"
-                >
-                  <Icon size={16} color={config.color} />
-                </Flex>
+                  {/* Icon */}
+                  <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-surface-overlay border border-surface-border shrink-0 z-[1]">
+                    <Icon size={16} className={config.color} />
+                  </div>
 
-                {/* Content */}
-                <Box flex="1" minW="0">
-                  <Flex align="center" gap="2" mb="1">
-                    <Flex
-                      px="2"
-                      py="0.5"
-                      borderRadius="full"
-                      bg="surface.overlay"
-                      border="1px solid"
-                      borderColor="surface.border"
-                    >
-                      <Text fontSize="xs" color="text.muted">
-                        {config.label}
-                      </Text>
-                    </Flex>
-                    <Text fontSize="xs" color="text.muted">
-                      <RelativeTime timestamp={ev.timestamp} />
-                    </Text>
-                  </Flex>
-                  <Text fontSize="sm" color="text.primary">
-                    {ev.message}
-                  </Text>
-                  {ev.workflowId && (
-                    <Text fontSize="xs" color="text.muted" mt="1" fontFamily="mono">
-                      workflow: {ev.workflowId}
-                    </Text>
-                  )}
-                </Box>
-              </Flex>
-            );
-          })
+                  {/* Content */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <div className="px-2 py-0.5 rounded-full bg-surface-overlay border border-surface-border">
+                        <span className="text-xs text-text-muted">
+                          {config.label}
+                        </span>
+                      </div>
+                      <span className="text-xs text-text-muted">
+                        <RelativeTime timestamp={ev.timestamp} />
+                      </span>
+                    </div>
+                    <p className="text-sm text-text-primary">{ev.message}</p>
+                    {ev.workflowId && (
+                      <p className="text-xs text-text-muted mt-1 font-mono">
+                        workflow: {ev.workflowId}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            })
           )}
-        </Flex>
-      </Box>
-    </Box>
+        </div>
+      </div>
+    </div>
   );
 }
