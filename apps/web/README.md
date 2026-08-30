@@ -215,22 +215,31 @@ bun run test:e2e:chromium
 bun run test:e2e:ui
 ```
 
-### 3. Pre-Commit Hooks & Quality Gate (Gentleman Guardian Angel - GGA)
+### 3. Code Review (4R — 5 GGA Pillars)
 
-The repository uses **Gentleman Guardian Angel (GGA)** as an automated pre-commit review gatekeeper.
+Code review for this app follows the global 4R framework (5 GGA pillars). The canonical rules live at the monorepo root, and the FE-specific overrides live next to this README.
 
-- **Configuration:** [`.gga`](./.gga) and [`.git/hooks/pre-commit`](./.git/hooks/pre-commit)
-- **Rules Definition:** [`AGENTS.md`](./AGENTS.md)
-- **Enforced Standards:**
-  - **TypeScript Discipline:** Strict types, zero `any` allowance, and explicit return types on public services/routes.
-  - **Pillar Architecture:** Strict React Server Component (RSC) vs Client Component leaf boundaries and Container / Presentational separation.
-  - **TDD Coverage:** Verifies unit test presence and coverage thresholds (>70%).
-  - **Git Hygiene:** Enforces conventional commit message standards (`feat:`, `fix:`, `refactor:`, etc.) with zero AI attribution.
+- **Canonical rules:** [`/AGENTS.md`](../../AGENTS.md) at the repo root
+- **FE stack overrides:** [`apps/web/AGENTS.md`](./AGENTS.md)
+- **Provider / hook config:** [`/`.gga`](../../.gga) (root) + [`apps/web/.gga`](./.gga) (FE scope)
+- **Procedural skill:** [`.agents/skills/gga-pillars-enforcer/`](./.agents/skills/gga-pillars-enforcer/) (FE refinement on top of the global 4R wrapper)
+- **Pre-push hook:** installed by `make install-hooks` (runs `scripts/4r-prepush.sh` from the repo root)
+- **CI workflow:** `.github/workflows/4r-review.yml` runs the same review on every PR
+
+Manual trigger:
 
 ```bash
-# Run GGA code review manually against staged changes
-gga run
+# From the repo root, with the default provider (MiniMax-M3)
+make review-4r
+
+# With a different provider for this run
+GGA_PROVIDER=claude make review-4r
+GGA_PROVIDER=gpt make review-4r
+GGA_PROVIDER=kimi-k make review-4r
+GGA_PROVIDER=deepseek make review-4r
 ```
+
+See the root [`README.md`](../../README.md) section "Engineering standards" for the full provider matrix and discovery-by-tool table.
 
 ---
 
