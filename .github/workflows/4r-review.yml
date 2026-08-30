@@ -1,0 +1,161 @@
+name: 4r-review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: 4r-review-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: write
+
+jobs:
+  review:
+    name: 4R review (provider: ${{ vars.GGA_PROVIDER || 'minimax' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      # Provider resolution priority:
+      #   1. workflow-level vars.GGA_PROVIDER (set in GitHub repo settings)
+      #   2. workflow_dispatch input
+      #   3. default "minimax"
+      GGA_PROVIDER: ${{ vars.GGA_PROVIDER || inputs.provider || 'minimax' }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.ref }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+
+      - name: Resolve API key for provider
+        id: resolve-key
+        run: |
+          case "$GGA_PROVIDER" in
+            claude)     KEY_NAME="ANTHROPIC_API_KEY" ;;
+            gpt)        KEY_NAME="OPENAI_API_KEY" ;;
+            minimax)    KEY_NAME="MINIMAX_API_KEY" ;;
+            kimi-k)     KEY_NAME="MOONSHOT_API_KEY" ;;
+            deepseek)   KEY_NAME="DEEPSEEK_API_KEY" ;;
+            *)
+              echo "Unknown provider: $GGA_PROVIDER" >&2
+              echo "Supported: claude | gpt | minimax | kimi-k | deepseek" >&2
+              exit 1
+              ;;
+          esac
+          echo "key_name=$KEY_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Verify provider API key is present
+        env:
+          KEY_NAME: ${{ steps.resolve-key.outputs.key_name }}
+        run: |
+          # Read the secret via env, but never echo its value.
+          if [[ -z "${!KEY_NAME:-}" ]]; then
+            echo "::error::Secret $KEY_NAME is not set. Add it in repo Settings → Secrets, or pick a different provider via vars.GGA_PROVIDER."
+            exit 1
+          fi
+          echo "Provider '$GGA_PROVIDER' has its API key configured."
+
+      - name: Install gga
+        run: |
+          # Pin the install path. Update deliberately when bumping.
+          curl -fsSL https://github.com/your-org/gga/releases/download/v2.10.1/gga-linux-amd64 \
+            -o /usr/local/bin/gga
+          chmod +x /usr/local/bin/gga
+          gga version
+
+      - name: Run 4R review on the full PR diff
+        id: review
+        run: |
+          set +e
+          gga run --pr-mode --diff-only --no-cache 2>&1 | tee /tmp/gga-output.txt
+          rc=${PIPESTATUS[0]}
+          echo "exit_code=$rc" >> "$GITHUB_OUTPUT"
+          exit 0   # don't fail the step here; the next step decides policy.
+
+      - name: Extract verdict from gga output
+        id: verdict
+        if: always()
+        run: |
+          rc="${{ steps.review.outputs.exit_code }}"
+          if [[ "$rc" == "0" ]]; then
+            echo "verdict=PASS" >> "$GITHUB_OUTPUT"
+          else
+            echo "verdict=FAIL" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Post review comment on PR
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const output = fs.readFileSync('/tmp/gga-output.txt', 'utf8').trim();
+            const truncated = output.length > 60000
+              ? output.slice(0, 60000) + '\n\n…(truncated, full output in CI run)…'
+              : output;
+            const verdict = '${{ steps.verdict.outputs.verdict }}';
+            const provider = process.env.GGA_PROVIDER;
+
+            const body = [
+              '## 4R Review — ' + verdict + ' (`' + provider + '`)',
+              '',
+              '<details><summary>Review output</summary>',
+              '',
+              '```',
+              truncated,
+              '```',
+              '',
+              '</details>',
+              '',
+              verdict === 'PASS'
+                ? '_All 5 GGA pillars + commit hygiene passed. Safe to merge after other required checks._'
+                : '_One or more pillars failed. See output above; fix and push to re-run._',
+            ].join('\n');
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
+            const marker = '## 4R Review — ';
+            const existing = comments.find(c => c.body && c.body.startsWith(marker));
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+      - name: Fail the check if verdict is FAIL
+        if: steps.verdict.outputs.verdict == 'FAIL'
+        run: |
+          echo "::error::4R review failed. See PR comment for details."
+          exit 1
+
+      - name: Pass the check on verdict=PASS
+        if: steps.verdict.outputs.verdict == 'PASS'
+        run: |
+          echo "4R review passed for provider $GGA_PROVIDER."
