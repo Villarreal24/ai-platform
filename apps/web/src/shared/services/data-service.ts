@@ -1,4 +1,9 @@
+import { cache } from "react";
 import { fetchBookingsByWorkspace } from "@/app/api/bookings/_lib/service";
+import { fetchClientsByWorkspace } from "@/app/api/clients/_lib/service";
+import type { ClientRow } from "@/app/api/clients/_lib/types";
+import { fetchAIEventsByWorkspace } from "@/app/api/ai-events/_lib/service";
+import type { AIEventRow } from "@/app/api/ai-events/_lib/types";
 import { payments } from "@/shared/data/payments";
 import { aiEvents } from "@/shared/data/ai-events";
 import { demoWorkspaceId } from "@/utils/supabase/config";
@@ -14,22 +19,6 @@ import type {
 /** Services fetch data from real endpoints or return mock data for other resources.
  *  Bookings now consume real data from Supabase via /api/bookings endpoint. */
 
-type ApiClientRow = {
-  id: string;
-  workspace_id: string;
-  name: string;
-  email: string | null;
-  phone: string | null;
-  created_at: string;
-};
-
-type GetClientsApiResponse = {
-  ok: boolean;
-  data?: ApiClientRow[];
-  meta?: { workspaceId: string; count: number };
-  error?: string;
-};
-
 type BookingRow = {
   id: string;
   workspace_id: string;
@@ -44,23 +33,7 @@ type BookingRow = {
   } | null;
 };
 
-type AIEventRow = {
-  id: string;
-  workspace_id: string;
-  type: string;
-  message: string | null;
-  metadata: Record<string, unknown> | null;
-  created_at: string | null;
-};
-
-type GetAIEventsApiResponse = {
-  ok: boolean;
-  data?: AIEventRow[];
-  meta?: { workspaceId: string; count: number };
-  error?: string;
-};
-
-function mapApiClientToClient(row: ApiClientRow): Client {
+function mapApiClientToClient(row: ClientRow): Client {
   return {
     id: row.id,
     name: row.name,
@@ -135,29 +108,14 @@ function mapApiAIEventRowToAIEvent(row: AIEventRow): AIEvent {
 }
 
 // ── Clients ──────────────────────────────────────
-export async function getClients(): Promise<Client[]> {
+export async function getClientsUncached(): Promise<Client[]> {
   try {
-    const baseUrl =
-      process.env.NEXT_PUBLIC_SITE_URL ??
-      (process.env.VERCEL_URL
-        ? `https://${process.env.VERCEL_URL}`
-        : "http://localhost:3000");
-
-    const response = await fetch(`${baseUrl}/api/clients`, {
-      method: "GET",
-      cache: "no-store",
-    });
-
-    if (!response.ok) {
+    const { data, errorMessage } =
+      await fetchClientsByWorkspace(demoWorkspaceId);
+    if (errorMessage || data == null) {
       return [];
     }
-
-    const payload = (await response.json()) as GetClientsApiResponse;
-    if (!payload.ok || !payload.data) {
-      return [];
-    }
-
-    return payload.data.map(mapApiClientToClient);
+    return data.map(mapApiClientToClient);
   } catch {
     return [];
   }
@@ -170,7 +128,7 @@ export async function getClientById(id: string): Promise<Client | undefined> {
 
 // ── Bookings ─────────────────────────────────────
 /** Loads bookings from Supabase on the server (no HTTP self-fetch — avoids bad base URLs and matches API behavior). */
-export async function getBookings(): Promise<Booking[]> {
+export async function getBookingsUncached(): Promise<Booking[]> {
   try {
     const { data, errorMessage } =
       await fetchBookingsByWorkspace(demoWorkspaceId);
@@ -228,29 +186,14 @@ export function getPendingRevenue(): number {
 }
 
 // ── AI Events ────────────────────────────────────
-export async function getAIEvents(): Promise<AIEvent[]> {
+export async function getAIEventsUncached(): Promise<AIEvent[]> {
   try {
-    const baseUrl =
-      process.env.NEXT_PUBLIC_SITE_URL ??
-      (process.env.VERCEL_URL
-        ? `https://${process.env.VERCEL_URL}`
-        : "http://localhost:3000");
-
-    const response = await fetch(`${baseUrl}/api/ai-events`, {
-      method: "GET",
-      cache: "no-store",
-    });
-
-    if (!response.ok) {
+    const { data, errorMessage } =
+      await fetchAIEventsByWorkspace(demoWorkspaceId);
+    if (errorMessage || data == null) {
       return [];
     }
-
-    const payload = (await response.json()) as GetAIEventsApiResponse;
-    if (!payload.ok || !payload.data) {
-      return [];
-    }
-
-    return payload.data.map(mapApiAIEventRowToAIEvent);
+    return data.map(mapApiAIEventRowToAIEvent);
   } catch {
     return [];
   }
@@ -280,14 +223,12 @@ export interface DashboardStats {
   completionRate: number;
 }
 
-export async function getDashboardStats(
-  totalClientsOverride?: number,
-): Promise<DashboardStats> {
+export async function getDashboardStats(): Promise<DashboardStats> {
   const allBookings = await getBookings();
   const total = allBookings.length;
   const completed = allBookings.filter((b) => b.status === "completed").length;
   const upcomingBookings = await getUpcomingBookings();
-  const totalClients = totalClientsOverride ?? (await getClients()).length;
+  const totalClients = (await getClients()).length;
 
   return {
     totalClients,
@@ -300,3 +241,8 @@ export async function getDashboardStats(
     completionRate: total > 0 ? Math.round((completed / total) * 100) : 0,
   };
 }
+
+// ── Request-scoped cache (dedupe within a single RSC render) ──
+export const getBookings = cache(getBookingsUncached);
+export const getClients = cache(getClientsUncached);
+export const getAIEvents = cache(getAIEventsUncached);
