@@ -1,114 +1,88 @@
+> **STACK OVERRIDES ONLY** — The 5 GGA pillars (the "4R" framework) are defined authoritatively in [`/AGENTS.md`](../../AGENTS.md). This file does NOT redefine the pillars; it adds only rules specific to the Next.js / React / TypeScript stack used by `apps/web/`.
+
 <!-- BEGIN:nextjs-agent-rules -->
 # This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
 
-# Engineering Standards & Code Review Rules (NexusAI)
+# apps/web — Stack Overrides for the 4R Pillars
 
-This document defines the engineering standards, architecture guardrails, and quality gates enforced by **Gentleman Guardian Angel (GGA)** and AI pair-programmers across the codebase.
-
----
-
-## 1. Risk & Security (Pillar 1)
-- **Secrets & Credentials:** NEVER commit secrets, API keys, service role tokens, or hardcoded database connection strings. Use environment variables (`process.env.*`).
-- **Supabase Access Boundaries:**
-  - **Server/Admin:** Use `createAdminClient()` from `@/utils/supabase/admin` only inside Server Components or Route Handlers (protected by `server-only`).
-  - **Server Context:** Use `createClient()` from `@/utils/supabase/server` for cookie-aware server calls.
-  - **Client Context:** Use `createClient()` from `@/utils/supabase/client` only with public anon keys.
-- **Input Sanitization:** Validate and sanitize all external query parameters and request bodies before domain processing.
+These overrides supplement, not replace, the 5 pillars in [`/AGENTS.md`](../../AGENTS.md). When a reviewer says "this violates a pillar", they cite the pillar from the root file and the specific rule from this file.
 
 ---
 
-## 2. Readability & Clean Code (Pillar 2)
-- **Expressive Naming:** Use clear, intent-revealing names for functions, variables, and components. Avoid cryptic abbreviations.
-- **Single Responsibility (SRP):** Functions and components should do one thing and do it well. Keep files focused (typically under 250 lines).
-- **TypeScript Discipline:**
-  - **Zero `any`:** NEVER use `any`. Use `unknown` with type guards, generics, or discriminated unions.
-  - **Explicit Return Types:** Required on public services, utilities, and Route Handlers.
-  - **Centralized Domain Models:** Define core domain entities in `src/shared/types/`.
+## Stack context
+
+- **Framework:** Next.js 16 (App Router with React Server Components)
+- **UI:** React 19 + Chakra UI v3
+- **Language:** TypeScript 5, strict mode, zero `any`
+- **Package manager:** Bun (workspace member)
+- **Database / Auth:** Supabase (`@supabase/ssr`, `@supabase/supabase-js`)
+- **Tests:** Vitest (unit), Playwright (E2E)
 
 ---
 
-## 3. Resilience & Error Handling (Pillar 3)
-- **No Silent Failures:** Never write empty `catch` blocks or swallow exceptions silently.
-- **Structured API Contracts:** All API route handlers must return standard JSON envelopes:
-  ```ts
-  type ApiResponse<T> = {
-    ok: boolean;
-    data?: T;
-    error?: string;
-    meta?: Record<string, unknown>;
-  };
-  ```
-- **Fallback Data Resilience:** UI components and services must gracefully handle missing data, offline states, or API timeouts without crashing the render tree.
+## Pillar 2 (Readability) — TS-specific
+
+- **Zero `any`.** Use `unknown` with type guards, generics, or discriminated unions. The only acceptable escape hatch is `as const` for literal narrowing.
+- **Explicit return types** required on:
+  - Public service functions in `src/shared/services/`
+  - Public utility functions in `src/shared/utils/`
+  - Next.js Route Handlers (`src/app/api/**/route.ts`)
+  - React Server Component default exports
+- **Domain models** live in `src/shared/types/`. Re-export from there; do not redefine structural types inline.
+- **File size target:** under 250 lines for production source. Components with heavy JSX may exceed; services and utilities must not.
+
+## Pillar 1 (Risk) — Supabase boundaries
+
+Three client factories exist for a reason. Misusing them is a privilege escalation.
+
+| Client | File | Use it from | Never use it from |
+| --- | --- | --- | --- |
+| `createAdminClient()` | `@/utils/supabase/admin` | Server Components, Route Handlers, server-side scripts | Anything in `src/components/**` with `"use client"`, client-side hooks |
+| `createClient()` (server) | `@/utils/supabase/server` | Server Components, Route Handlers, middleware | Client components |
+| `createClient()` (client) | `@/utils/supabase/client` | Client Components only, with the public anon key | Anything that touches service-role data |
+
+`createAdminClient()` is protected by `server-only` — importing it from a `"use client"` file is a build-time error. Keep it that way.
+
+## Pillar 4 (Architecture) — Next.js 16 & React 19 boundaries
+
+- **Default to React Server Components.** Add `"use client"` only at the leaf that needs browser hooks (`useState`, `useEffect`, `useRef`), event handlers, or Chakra interactive primitives.
+- **Container / Presentational split.**
+  - **Presentational:** `src/components/ui/`, `src/components/layout/`. Pure, declarative, props-driven. No data fetching.
+  - **Container / Data:** `src/shared/services/`, Route Handlers in `src/app/api/**/route.ts`, server actions.
+- **Hydration safety.** Avoid cascading `useEffect` mounting logic. Prefer `useSyncExternalStore` for client-only state. Date/number formatters used in both server and client renders must be SSR-stable (no locale-dependent output).
+- **Chakra UI v3.** Use system components (`@chakra-ui/react`) and theme tokens. No raw hex codes when a token exists. No inline `style={{ color: '#...' }}` when a `colorPalette` token fits.
+- **No cross-app imports.** Do not `import` anything from `apps/api/`. The API contract is consumed via generated types (`bun run generate:api-types` writes to `src/shared/api/types.ts`).
+
+## Pillar 5 (Reliability) — Tests and coverage
+
+- **Unit tests** for every new file in `src/shared/services/`, `src/shared/utils/`, and any calculation/derivation logic. Pattern: `src/**/*.test.ts` next to source.
+- **E2E smoke tests** for new top-level routes under `src/app/**/page.tsx`. Pattern: `e2e/<route>.spec.ts`.
+- **Coverage threshold: 70%** for statements, branches, functions, and lines. Enforced in CI (see `apps/web/vitest.config.mts`).
+- **Test behavior, not implementation.** Refactoring internals without changing behavior must not require touching tests.
+
+## Pillar 3 (Resilience) — API response shape
+
+All Route Handlers return the standard envelope from the root 4R pillars:
+
+```ts
+type ApiResponse<T> = {
+  ok: boolean;
+  data?: T;
+  error?: { code: string; message: string; details?: unknown };
+  meta?: Record<string, unknown>;
+};
+```
+
+Routes never return raw objects, raw arrays, or raw error strings. The FE typed client (`src/shared/api/types.ts`) parses this shape.
 
 ---
 
-## 4. Architecture & Frontend Guardrails (Pillar 4)
-- **Container / Presentational Pattern:**
-  - **Presentational:** Components in `src/components/ui/` and `src/components/layout/` must remain pure, declarative, and focused solely on rendering props.
-  - **Data / Services:** Data fetching and business mutations belong in `src/shared/services/` or Next.js Route Handlers.
-- **Next.js 16 & React 19 Boundaries:**
-  - Default to React Server Components (RSC).
-  - Add `"use client"` only at leaf boundaries where browser hooks (`useState`, `useEffect`), event handlers, or Chakra interactive primitives are strictly required.
-  - **Hydration Safety:** Avoid cascading renders or direct `setState` calls in `useEffect` for mounting states; use `useSyncExternalStore` or SSR-stable formatters.
-- **Chakra UI v3 & Styling:**
-  - Use Chakra theme tokens and system components (`@chakra-ui/react`, `@/theme`).
-  - Avoid inline style hacks or raw hex colors when theme palette tokens exist.
+## Monorepo boundaries
 
----
-
-## 5. Reliability & Strict TDD (Pillar 5)
-- **Strict TDD Policy:** Every new domain service, helper utility, or calculation in `src/shared/` must be accompanied by unit tests (`*.test.ts`).
-- **Test Quality:**
-  - Tests must verify behavior and domain contracts, not implementation details.
-  - Maintain global coverage above the **70% threshold** for statements, branches, functions, and lines.
-- **E2E Testing:** Critical user flows and navigation trees must have smoke test coverage in `e2e/*.spec.ts`.
-- **Tooling:** Use `bun run test` (Vitest) and `bun run test:e2e` (Playwright).
-
----
-
-## 6. Commit & Workflow Hygiene
-- **Conventional Commits:** All commit messages must strictly follow the conventional commit format:
-  - `feat: <description>` (new feature)
-  - `fix: <description>` (bug fix)
-  - `refactor: <description>` (code refactoring without behavior change)
-  - `test: <description>` (adding or modifying tests)
-  - `docs: <description>` (documentation updates)
-  - `chore: <description>` (tooling, dependencies, or maintenance)
-- **No AI Attribution:** Never add "Co-Authored-By", AI watermarks, or tool signatures to commit messages.
-
----
-
-## 7. Monorepo Context (added on migration to `ai-platform`)
-
-This app now lives inside the `ai-platform` monorepo at `apps/web/`. The Pillars above continue to govern the application source code under `apps/web/src/`. Monorepo-level concerns (workspace orchestration, cross-app contracts, repo-wide conventions) live outside this file.
-
-### Boundaries
-
-- **Owned by this app**: everything under `apps/web/`, including `apps/web/.agents/` (FE skills and agents), `apps/web/src/`, `apps/web/e2e/`, `apps/web/openspec/`, and the engineering standards in this file.
-- **Owned by the API**: `apps/api/`. The web app does NOT import backend code. The API contract is consumed via OpenAPI codegen (see below).
-- **Owned by the monorepo root**: `package.json` (bun workspaces), `pyproject.toml` (uv workspaces), `.gitignore`, `README.md`, and root-level `.agents/` skills.
-
-### API contract
-
-- The backend (`apps/api/`) exposes `GET /openapi.json` as the source of truth for the API surface.
-- This app regenerates typed clients via `bun run generate:api-types` (script: `apps/web/scripts/generate-api-types.ts`). Generated types are NOT hand-edited.
-- If you change a backend endpoint, regenerate from the latest `openapi.json` in the same PR or in a follow-up commit on the same branch.
-
-### Workspaces
-
-- This app is a bun workspace member (`apps/*`). Run commands from the root for cross-app orchestration (`bun run test:web`, `bun run dev:web`), or from `apps/web/` for app-specific work.
-- Do not run `bun install` at the root expecting a separate `node_modules/`; bun hoists to the root.
-
-### Imports and paths
-
-- TypeScript `@/*` paths still resolve to `apps/web/src/*` (this app's `tsconfig.json` is the source of truth for these).
-- Do not introduce imports that cross the app boundary at compile time (e.g., `import { Foo } from "../../api/..."`). If shared types are needed, regenerate them from the API contract.
-
-### Skills and agents
-
-- This app owns its skills under `apps/web/.agents/skills/` (e.g., `nextjs-16-react-19`, `chakra-ui-v3`, `gga-pillars-enforcer`, plus the migrated `supabase` and `supabase-postgres-best-practices`).
-- This app owns its agents under `apps/web/.agents/agents/`.
-- The monorepo-wide registry at the root `.atl/skill-registry.md` is the single index for the whole repo.
+- **Owned by this app**: everything under `apps/web/`, including `apps/web/.agents/` (FE skills and agents), `apps/web/src/`, `apps/web/e2e/`, `apps/web/openspec/`.
+- **Owned by the API**: `apps/api/`. The web app does NOT import backend code. The API contract is consumed via OpenAPI codegen (script: `apps/web/scripts/generate-api-types.ts` → `src/shared/api/types.ts`).
+- **Owned by the monorepo root**: `package.json` (bun workspaces), `pyproject.toml` (uv workspaces), `.gitignore`, `README.md`, `AGENTS.md` (the root 4R canonical), `.gga` (GGA config), `.github/workflows/` (CI).
+- **TypeScript `@/*` paths** resolve to `apps/web/src/*` (this app's `tsconfig.json` is the source of truth). Do not introduce imports that cross the app boundary at compile time.
