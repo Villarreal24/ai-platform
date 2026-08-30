@@ -1,0 +1,74 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    image: ai-platform-web:dev
+    container_name: ai-platform-web
+    ports:
+      - "3000:3000"
+    volumes:
+      # Source: bind mount with :delegated for macOS file watch performance
+      - ./apps/web/src:/app/apps/web/src:delegated
+      - ./apps/web/public:/app/apps/web/public:delegated
+      - ./apps/web/e2e:/app/apps/web/e2e:delegated
+      - ./apps/web/test:/app/apps/web/test:delegated 2>/dev/null || true
+      # Generated: named volume (container is authoritative for the build cache)
+      - web_next:/app/apps/web/.next
+      # NOTE: We do NOT mount a volume over /app/node_modules. The image's
+      # node_modules (from `bun install --frozen-lockfile` at build time) is the
+      # source of truth. A volume mount here would mask the build-time install
+      # with an empty volume and the FE would crash with "module not found".
+    environment:
+      - NODE_ENV=development
+      - NEXT_PUBLIC_SITE_URL=http://localhost:3000
+      - API_URL=http://api:8000
+      # Mock Supabase env (matches the host's .env.local). In production these
+      # come from the Vercel dashboard. The middleware at src/middleware.ts
+      # requires NEXT_PUBLIC_SUPABASE_URL to be set at build time or it crashes.
+      - NEXT_PUBLIC_SUPABASE_URL=https://mock.supabase.co
+      - NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY=mock-publishable-key
+      - SUPABASE_SERVICE_ROLE_KEY=mock-service-role-key
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - ai-platform
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: ai-platform-api:dev
+    container_name: ai-platform-api
+    ports:
+      - "8000:8000"
+    volumes:
+      # Source: bind mount for hot reload via fastapi dev's watchfiles
+      - ./apps/api/main.py:/app/apps/api/main.py:delegated
+      - ./apps/api/src:/app/apps/api/src:delegated
+      # Venv: named volume (avoid recreating deps on every container restart)
+      - api_venv:/app/.venv
+    # Dev override: use fastapi dev (auto-reload) instead of fastapi run (production CMD).
+    # The Dockerfile's CMD is production-ready; docker-compose overrides it for dev.
+    # We invoke via `python -m fastapi` to avoid the stale-shebang problem (see Dockerfile).
+    command: ["python", "-m", "fastapi", "dev", "apps/api/main.py", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      - PYTHONUNBUFFERED=1
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/docs', timeout=2).read()"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+    networks:
+      - ai-platform
+
+volumes:
+  web_next:
+  web_node_modules:
+  api_venv:
+
+networks:
+  ai-platform:
+    driver: bridge

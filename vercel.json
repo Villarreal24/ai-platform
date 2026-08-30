@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rootDirectory": "apps/web",
+  "framework": "nextjs",
+  "bunVersion": "1.4.x",
+  "installCommand": "cd ../.. && bun install --frozen-lockfile",
+  "buildCommand": "cd ../.. && bun run build:web",
+  "outputDirectory": "apps/web/.next"
+}

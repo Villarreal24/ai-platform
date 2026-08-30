@@ -9,6 +9,8 @@
   "scripts": {
     "dev:web": "bun --cwd apps/web dev",
     "dev:api": "sh -c 'cd apps/api && uv run fastapi dev main.py'",
+    "build:web": "bun --cwd apps/web build",
+    "start:web": "bun --cwd apps/web start",
     "test:web": "bun --cwd apps/web test",
     "test:e2e": "bun --cwd apps/web test:e2e",
     "test:all": "bun run test:web && bun run test:e2e",
