@@ -1,4 +1,3 @@
-import { Box, Flex, Grid, Text } from "@chakra-ui/react";
 import {
   Users,
   CalendarCheck,
@@ -20,58 +19,34 @@ function StatCard({
   label,
   value,
   icon: Icon,
-  accent = "brand.400",
 }: {
   label: string;
   value: string | number;
   icon: React.ElementType;
-  accent?: string;
 }) {
   return (
-    <Box
-      bg="surface.raised"
-      border="1px solid"
-      borderColor="surface.border"
-      borderRadius="xl"
-      p="5"
-      transition="all 0.2s"
-      _hover={{ borderColor: "surface.borderSubtle", transform: "translateY(-1px)" }}
-    >
-      <Flex justify="space-between" align="start" mb="3">
-        <Text fontSize="sm" color="text.secondary">
-          {label}
-        </Text>
-        <Flex
-          align="center"
-          justify="center"
-          w="9"
-          h="9"
-          borderRadius="lg"
-          bg={`${accent}/10`}
-        >
-          <Icon size={18} color={`var(--${accent.replace(".", "-")})`} />
-        </Flex>
-      </Flex>
-      <Text fontFamily="heading" fontSize="2xl" fontWeight="bold" color="text.primary">
-        {value}
-      </Text>
-    </Box>
+    <div className="bg-surface-raised border border-surface-border rounded-2xl p-5 transition-all duration-200 hover:border-surface-borderSubtle hover:-translate-y-px">
+      <div className="flex justify-between items-start mb-3">
+        <p className="text-sm text-text-secondary">{label}</p>
+        <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-brand-400/10">
+          <Icon size={18} className="text-brand-400" />
+        </div>
+      </div>
+      <p className="font-display text-2xl font-bold text-text-primary">{value}</p>
+    </div>
   );
 }
 
 function StatusDot({ status }: { status: string }) {
   const colorMap: Record<string, string> = {
-    confirmed: "var(--success)",
-    pending: "var(--warning)",
-    completed: "var(--brand-400)",
-    cancelled: "var(--error)",
+    confirmed: "bg-success",
+    pending: "bg-warning",
+    completed: "bg-brand-400",
+    cancelled: "bg-error",
   };
   return (
-    <Box
-      w="2"
-      h="2"
-      borderRadius="full"
-      bg={colorMap[status] ?? "var(--text-muted)"}
+    <span
+      className={`w-2 h-2 rounded-full ${colorMap[status] ?? "bg-text-muted"}`}
     />
   );
 }
@@ -84,149 +59,107 @@ export default async function DashboardPage() {
   ]);
 
   return (
-    <Box>
+    <div>
       {/* Header */}
-      <Box mb="6">
-        <Text fontFamily="heading" fontSize="2xl" fontWeight="bold" color="text.primary">
+      <div className="mb-6">
+        <p className="font-display text-2xl font-bold text-text-primary">
           Dashboard
-        </Text>
-        <Text fontSize="sm" color="text.secondary" mt="1">
+        </p>
+        <p className="text-sm text-text-secondary mt-1">
           Overview of your AI-powered business operations
-        </Text>
-      </Box>
+        </p>
+      </div>
 
       {/* Stats Grid */}
-      <Grid templateColumns="repeat(4, 1fr)" gap="4" mb="8">
+      <div className="grid grid-cols-4 gap-4 mb-8">
         <StatCard
           label="Total Clients"
           value={stats.totalClients}
           icon={Users}
-          accent="brand.400"
         />
         <StatCard
           label="Upcoming Bookings"
           value={stats.upcomingBookings}
           icon={CalendarCheck}
-          accent="brand.400"
         />
         <StatCard
           label="Total Bookings"
           value={stats.totalBookings}
           icon={BookOpen}
-          accent="brand.400"
         />
         <StatCard
           label="Completion Rate"
           value={`${stats.completionRate}%`}
           icon={TrendingUp}
-          accent="brand.400"
         />
-      </Grid>
+      </div>
 
       {/* Two-column layout */}
-      <Grid templateColumns="1fr 1fr" gap="6">
+      <div className="grid grid-cols-2 gap-6">
         {/* Recent Bookings */}
-        <Box
-          bg="surface.raised"
-          border="1px solid"
-          borderColor="surface.border"
-          borderRadius="xl"
-          p="5"
-        >
-          <Flex align="center" gap="2" mb="4">
-            <Clock size={16} color="var(--text-secondary)" />
-            <Text fontWeight="semibold" color="text.primary">
+        <div className="bg-surface-raised border border-surface-border rounded-2xl p-5">
+          <div className="flex items-center gap-2 mb-4">
+            <Clock size={16} className="text-text-secondary" />
+            <span className="font-semibold text-text-primary">
               Recent Bookings
-            </Text>
-          </Flex>
-          <Flex direction="column" gap="3">
+            </span>
+          </div>
+          <div className="flex flex-col gap-3">
             {recentBookings.map((b) => (
-              <Flex
+              <div
                 key={b.id}
-                align="center"
-                justify="space-between"
-                py="2.5"
-                px="3"
-                borderRadius="md"
-                bg="surface.overlay"
-                border="1px solid"
-                borderColor="surface.border"
+                className="flex items-center justify-between py-2.5 px-3 rounded-lg bg-surface-overlay border border-surface-border"
               >
-                <Flex align="center" gap="3">
+                <div className="flex items-center gap-3">
                   <StatusDot status={b.status} />
-                  <Box>
-                    <Text fontSize="sm" fontWeight="medium" color="text.primary">
+                  <div>
+                    <p className="text-sm font-medium text-text-primary">
                       {b.clientName}
-                    </Text>
-                    <Text fontSize="xs" color="text.muted">
-                      {b.service}
-                    </Text>
-                  </Box>
-                </Flex>
-                <Box textAlign="right">
-                  <Text fontSize="xs" color="text.secondary">
+                    </p>
+                    <p className="text-xs text-text-muted">{b.service}</p>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs text-text-secondary">
                     {formatDate(b.date)}
-                  </Text>
-                  <Text fontSize="xs" color="text.muted">
+                  </p>
+                  <p className="text-xs text-text-muted">
                     {formatTime(b.time)}
-                  </Text>
-                </Box>
-              </Flex>
+                  </p>
+                </div>
+              </div>
             ))}
-          </Flex>
-        </Box>
+          </div>
+        </div>
 
         {/* AI Activity Feed */}
-        <Box
-          bg="surface.raised"
-          border="1px solid"
-          borderColor="surface.border"
-          borderRadius="xl"
-          p="5"
-        >
-          <Flex align="center" gap="2" mb="4">
-            <Sparkles size={16} color="var(--brand-400)" />
-            <Text fontWeight="semibold" color="text.primary">
-              AI Activity
-            </Text>
-          </Flex>
-          <Flex direction="column" gap="3">
+        <div className="bg-surface-raised border border-surface-border rounded-2xl p-5">
+          <div className="flex items-center gap-2 mb-4">
+            <Sparkles size={16} className="text-brand-400" />
+            <span className="font-semibold text-text-primary">AI Activity</span>
+          </div>
+          <div className="flex flex-col gap-3">
             {recentAI.map((ev) => (
-              <Flex
+              <div
                 key={ev.id}
-                gap="3"
-                py="2.5"
-                px="3"
-                borderRadius="md"
-                bg="surface.overlay"
-                border="1px solid"
-                borderColor="surface.border"
+                className="flex gap-3 py-2.5 px-3 rounded-lg bg-surface-overlay border border-surface-border"
               >
-                <Flex
-                  align="center"
-                  justify="center"
-                  w="7"
-                  h="7"
-                  borderRadius="md"
-                  bg="brand.500/10"
-                  flexShrink={0}
-                  mt="0.5"
-                >
-                  <BotMessageSquare size={14} color="var(--brand-400)" />
-                </Flex>
-                <Box flex="1" minW="0">
-                  <Text fontSize="sm" color="text.primary" lineClamp={2}>
+                <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-brand-500/10 shrink-0 mt-0.5">
+                  <BotMessageSquare size={14} className="text-brand-400" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-text-primary line-clamp-2">
                     {ev.message}
-                  </Text>
-                  <Text fontSize="xs" color="text.muted" mt="0.5">
+                  </p>
+                  <p className="text-xs text-text-muted mt-0.5">
                     <RelativeTime timestamp={ev.timestamp} />
-                  </Text>
-                </Box>
-              </Flex>
+                  </p>
+                </div>
+              </div>
             ))}
-          </Flex>
-        </Box>
-      </Grid>
-    </Box>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
