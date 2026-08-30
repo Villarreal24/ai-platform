@@ -1,67 +1,46 @@
-import { Box, Flex } from "@chakra-ui/react";
-
 export default function BookingsLoading() {
   return (
-    <Box>
-      <Flex align="center" justify="space-between" mb="6">
-        <Box>
-          <Box
-            h="8"
-            maxW="200px"
-            bg="surface.overlay"
-            borderRadius="md"
-            className="animate-pulse"
-          />
-          <Box
-            h="4"
-            maxW="280px"
-            mt="2"
-            bg="surface.overlay"
-            borderRadius="md"
-            className="animate-pulse"
-          />
-        </Box>
-        <Box
-          h="10"
-          w="120px"
-          bg="surface.overlay"
-          borderRadius="md"
-          className="animate-pulse"
-        />
-      </Flex>
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <div className="h-8 max-w-[200px] bg-surface-overlay rounded-lg animate-pulse" />
+          <div className="h-4 max-w-[280px] mt-2 bg-surface-overlay rounded-lg animate-pulse" />
+        </div>
+        <div className="h-10 w-[120px] bg-surface-overlay rounded-lg animate-pulse" />
+      </div>
 
-      <Box
-        bg="surface.raised"
-        border="1px solid"
-        borderColor="surface.border"
-        borderRadius="xl"
-        overflow="hidden"
-      >
-        <Flex px="5" py="3" bg="surface.overlay" borderBottom="1px solid" borderColor="surface.border" gap="4">
+      <div className="bg-surface-raised border border-surface-border rounded-2xl overflow-hidden">
+        <div className="flex px-5 py-3 bg-surface-overlay border-b border-surface-border gap-4">
           {[1, 2, 3, 4, 5].map((i) => (
-            <Box key={i} flex={i === 5 ? "0.5" : i === 4 ? "0.8" : i === 3 ? "1" : "1.5"}>
-              <Box h="3" bg="surface.border" borderRadius="sm" className="animate-pulse" />
-            </Box>
+            <div
+              key={i}
+              className={
+                i === 5
+                  ? "flex-[0.5]"
+                  : i === 4
+                    ? "flex-[0.8]"
+                    : i === 3
+                      ? "flex-1"
+                      : "flex-[1.5]"
+              }
+            >
+              <div className="h-3 bg-surface-border rounded-sm animate-pulse" />
+            </div>
           ))}
-        </Flex>
+        </div>
         {[1, 2, 3, 4, 5].map((row) => (
-          <Flex
+          <div
             key={row}
-            px="5"
-            py="3.5"
-            gap="4"
-            borderBottom="1px solid"
-            borderColor="surface.border"
-            align="center"
+            className="flex px-5 py-3.5 gap-4 border-b border-surface-border items-center"
           >
-            <Box flex="1.5" h="4" bg="surface.overlay" borderRadius="sm" className="animate-pulse" />
-            <Box flex="1.5" h="4" bg="surface.overlay" borderRadius="sm" className="animate-pulse" />
-            <Box flex="1" h="8" bg="surface.overlay" borderRadius="sm" className="animate-pulse" />
-            <Box flex="0.8" h="6" w="72px" bg="surface.overlay" borderRadius="full" className="animate-pulse" />
-            <Box flex="0.5" h="4" w="4" mx="auto" bg="surface.overlay" borderRadius="sm" className="animate-pulse" />
-          </Flex>
+            <div className="flex-[1.5] h-4 bg-surface-overlay rounded-sm animate-pulse" />
+            <div className="flex-[1.5] h-4 bg-surface-overlay rounded-sm animate-pulse" />
+            <div className="flex-1 h-8 bg-surface-overlay rounded-sm animate-pulse" />
+            <div className="flex-[0.8] h-6 w-[72px] bg-surface-overlay rounded-full animate-pulse" />
+            <div className="flex-[0.5] h-4 w-4 mx-auto bg-surface-overlay rounded-sm animate-pulse" />
+          </div>
         ))}
-      </Box>
-    </Box>
+      </div>
+    </div>
   );
 }
