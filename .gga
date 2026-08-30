@@ -12,19 +12,22 @@
 #   3. (CI) vars.GGA_PROVIDER repo variable on GitHub
 
 # AI Provider for GGA review runs.
-# Supported values:
-#   "claude"             Anthropic Claude (any model wired in your env)
-#   "github:gpt-4o"      OpenAI GPT-4o via GitHub Models
-#   "codex"              OpenAI Codex (when wired)
-#   "minimax"            MiniMax-M3 (default)
-#   "kimi-k"             Moonshot Kimi K3 via opencode:moonshot/kimi-k3
-#                        (requires MOONSHOT_API_KEY and provider wired in
-#                        ~/.config/opencode/opencode.jsonc — see PR body)
-#   "github:deepseek-r1" DeepSeek R1 via GitHub Models
+# Supported values (use `github:<model>` for the GitHub Models free tier,
+# which uses the auto-injected GITHUB_TOKEN — no extra secret required):
+#
+#   "github:gpt-4o-mini"      GPT-4o mini via GitHub Models (DEFAULT, free tier)
+#   "github:gpt-4o"           GPT-4o via GitHub Models (free tier with limits)
+#   "github:Phi-3-medium"     Phi-3 medium via GitHub Models (free tier)
+#   "github:deepseek-r1"      DeepSeek R1 via GitHub Models (free tier)
+#   "claude"                  Anthropic Claude (PAID — requires ANTHROPIC_API_KEY)
+#   "gpt"                     OpenAI direct (PAID — requires OPENAI_API_KEY)
+#   "codex"                   OpenAI Codex (when wired)
+#   "minimax"                 MiniMax-M3 (PAID — requires MINIMAX_API_KEY)
+#   "kimi-k"                  Moonshot Kimi K3 (PAID — requires MOONSHOT_API_KEY)
 #
 # Set GGA_PROVIDER in your shell to override per-run:
 #   GGA_PROVIDER=claude git push
-PROVIDER="minimax"
+PROVIDER="github:gpt-4o-mini"
 
 # File containing the code review rules (the 5 GGA pillars + commit hygiene).
 # This file is the CANONICAL 4R rules. App-specific overrides are appended

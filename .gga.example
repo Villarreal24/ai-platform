@@ -10,8 +10,13 @@
 # The canonical config lives at the monorepo root: /.gga
 # See /AGENTS.md for the framework and the provider matrix.
 
-# AI Provider (required) — see root /.gga for the full list of supported values.
-PROVIDER="minimax"
+# AI Provider (required) — the canonical default is `github:gpt-4o-mini`
+# (GitHub Models free tier, uses the auto-injected GITHUB_TOKEN — no extra
+# secret required). Override here only when this app needs a different model
+# or a paid provider (claude, gpt, minimax, kimi-k, deepseek).
+#
+# See root /.gga for the full list of supported values.
+PROVIDER="github:gpt-4o-mini"
 
 # File containing the code review rules.
 RULES_FILE="../../AGENTS.md"

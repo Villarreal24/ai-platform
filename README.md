@@ -41,24 +41,31 @@ The framework is nicknamed **4R** because four of its five code-review pillars s
 | Layer | Tool | When | Provider |
 | --- | --- | --- | --- |
 | Local pre-push | `scripts/4r-prepush.sh` (installed by `make install-hooks`) | `git push` to `origin` on a conventional branch | One provider per push |
-| CI / PR | `.github/workflows/4r-review.yml` | `pull_request: [opened, synchronize, reopened]` | One provider per repo (default `minimax`) |
+| CI / PR | `.github/workflows/4r-review.yml` | `pull_request: [opened, synchronize, reopened]` | One provider per repo (default `github:gpt-4o-mini`) |
 | Manual | `make review-4r` or `gga run --pr-mode --diff-only --no-cache` | On demand | Configurable |
 
 Provider resolution (priority order):
 
 1. `GGA_PROVIDER` env var
 2. GitHub repo variable `vars.GGA_PROVIDER`
-3. `PROVIDER=` line in [`/.gga`](./.gga) (default `minimax`)
+3. `PROVIDER=` line in [`/.gga`](./.gga) (default `github:gpt-4o-mini`)
+
+> **The default `github:gpt-4o-mini` uses GitHub Models free tier** — it authenticates with the auto-injected `GITHUB_TOKEN` and runs on the GitHub-hosted runner. **No additional secret is required** for the default to work; the runner minutes are already covered by GitHub's free tier for public repos (and the generous 2,000 min/month quota for private repos).
 
 Supported providers and where their secrets come from:
 
-| `GGA_PROVIDER=` | Wire target | Required secret |
-| --- | --- | --- |
-| `claude` | `PROVIDER="claude"` | `ANTHROPIC_API_KEY` |
-| `gpt` | `PROVIDER="github:gpt-4o"` or `"codex"` | `OPENAI_API_KEY` |
-| `minimax` (default) | `PROVIDER="minimax:MiniMax-M3"` | `MINIMAX_API_KEY` |
-| `kimi-k` | `PROVIDER="opencode:moonshot/kimi-k3"` | `MOONSHOT_API_KEY` |
-| `deepseek` | `PROVIDER="github:deepseek-r1"` | `DEEPSEEK_API_KEY` |
+| `GGA_PROVIDER=` | Wire target | Model | Cost |
+| --- | --- | --- | --- |
+| `github:gpt-4o-mini` (**default**) | `PROVIDER="github:gpt-4o-mini"` | GPT-4o mini | **Free** (GitHub Models) |
+| `github:gpt-4o` | `PROVIDER="github:gpt-4o"` | GPT-4o | Free / paid (rate limits) |
+| `github:Phi-3-medium` | `PROVIDER="github:Phi-3-medium"` | Phi-3 medium | Free |
+| `github:deepseek-r1` | `PROVIDER="github:deepseek-r1"` | DeepSeek R1 | Free |
+| `claude` | `PROVIDER="claude"` | Anthropic Claude | Paid — `ANTHROPIC_API_KEY` |
+| `gpt` | `PROVIDER="codex"` | OpenAI direct | Paid — `OPENAI_API_KEY` |
+| `minimax` | `PROVIDER="minimax:MiniMax-M3"` | MiniMax-M3 | Paid — `MINIMAX_API_KEY` |
+| `kimi-k` | `PROVIDER="opencode:moonshot/kimi-k3"` | Kimi K3 | Paid — `MOONSHOT_API_KEY` |
+
+> The GitHub Models family (`github:*`) is the recommended path for routine PR review. Switch to a paid provider when you need a specific model's reasoning, when GitHub Models rate limits are tight, or when the review needs to call a model you control.
 
 ### Discovery by AI tool
 

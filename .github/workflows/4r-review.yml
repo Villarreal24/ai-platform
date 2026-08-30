@@ -43,14 +43,21 @@ jobs:
         id: resolve-key
         run: |
           case "$GGA_PROVIDER" in
+            github:*)
+              # GitHub Models: token is auto-injected by the runner.
+              # No secret to look up; no rate-limit key required for the
+              # default free-tier models. The runner's $GITHUB_TOKEN is
+              # already in scope for every step.
+              echo "key_name=GITHUB_TOKEN" >> "$GITHUB_OUTPUT"
+              ;;
             claude)     KEY_NAME="ANTHROPIC_API_KEY" ;;
-            gpt)        KEY_NAME="OPENAI_API_KEY" ;;
+            gpt)        KEY_NAME="OPENAI_API_KEY" ;;  # direct OpenAI (paid); prefer github:gpt-4o-mini
             minimax)    KEY_NAME="MINIMAX_API_KEY" ;;
             kimi-k)     KEY_NAME="MOONSHOT_API_KEY" ;;
             deepseek)   KEY_NAME="DEEPSEEK_API_KEY" ;;
             *)
               echo "Unknown provider: $GGA_PROVIDER" >&2
-              echo "Supported: claude | gpt | minimax | kimi-k | deepseek" >&2
+              echo "Supported: github:<model> | claude | gpt | minimax | kimi-k | deepseek" >&2
               exit 1
               ;;
           esac
@@ -60,6 +67,12 @@ jobs:
         env:
           KEY_NAME: ${{ steps.resolve-key.outputs.key_name }}
         run: |
+          # GITHUB_TOKEN is auto-injected by the runner; skip the check for it.
+          # For paid providers, the secret must be configured in repo Settings.
+          if [[ "$KEY_NAME" == "GITHUB_TOKEN" ]]; then
+            echo "Provider '$GGA_PROVIDER' uses GitHub Models with the auto-injected GITHUB_TOKEN. No extra secret required."
+            exit 0
+          fi
           # Read the secret via env, but never echo its value.
           if [[ -z "${!KEY_NAME:-}" ]]; then
             echo "::error::Secret $KEY_NAME is not set. Add it in repo Settings → Secrets, or pick a different provider via vars.GGA_PROVIDER."

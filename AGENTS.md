@@ -99,13 +99,20 @@ This pillar is process-level, not code-level, but it is enforced the same way as
 
 ### Supported providers
 
-| `GGA_PROVIDER=` | Wire target | Default model |
-| --- | --- | --- |
-| `claude` | `PROVIDER="claude"` | The Claude model wired in your opencode.json |
-| `gpt` | `PROVIDER="github:gpt-4o"` or `"codex"` | GPT-4o / Codex |
-| `minimax` (default) | `PROVIDER="minimax:MiniMax-M3"` | MiniMax-M3 |
-| `kimi-k` | `PROVIDER="opencode:moonshot/kimi-k3"` | Kimi K3 (requires `MOONSHOT_API_KEY`) |
-| `deepseek` | `PROVIDER="github:deepseek-r1"` | DeepSeek R1 |
+The default `PROVIDER="github:gpt-4o-mini"` uses **GitHub Models free tier** — hosted by GitHub, authenticated with the auto-injected `GITHUB_TOKEN`. **No additional secret is required** for the default to work.
+
+| `GGA_PROVIDER=` | Wire target | Model | Cost |
+| --- | --- | --- | --- |
+| `github:gpt-4o-mini` (**default**) | `PROVIDER="github:gpt-4o-mini"` | GPT-4o mini | **Free** (GitHub Models) |
+| `github:gpt-4o` | `PROVIDER="github:gpt-4o"` | GPT-4o | Free / paid (rate limits) |
+| `github:Phi-3-medium` | `PROVIDER="github:Phi-3-medium"` | Phi-3 medium | Free |
+| `github:deepseek-r1` | `PROVIDER="github:deepseek-r1"` | DeepSeek R1 | Free |
+| `claude` | `PROVIDER="claude"` | Claude (Anthropic) | Paid — `ANTHROPIC_API_KEY` |
+| `gpt` | `PROVIDER="codex"` | OpenAI direct | Paid — `OPENAI_API_KEY` |
+| `minimax` | `PROVIDER="minimax:MiniMax-M3"` | MiniMax-M3 | Paid — `MINIMAX_API_KEY` |
+| `kimi-k` | `PROVIDER="opencode:moonshot/kimi-k3"` | Kimi K3 | Paid — `MOONSHOT_API_KEY` |
+
+> **Switching providers**: set `vars.GGA_PROVIDER` in GitHub repo Settings → Variables and secrets, or `GGA_PROVIDER=<value>` in your local shell before `git push`. Paid providers additionally need their matching API key added as a repo secret.
 
 ---
 
