@@ -37,10 +37,6 @@ ai-platform/
 │   └── migrations/
 │       └── 001_multi_tenant_auth.sql # Multi-tenant schema, workspace_members & RLS
 │
-├── openspec/                    # Spec-Driven Development (SDD) artifacts & specs
-│   ├── specs/                   # Canonical capability specifications
-│   └── changes/archive/         # Archived and verified changes audit trail
-│
 ├── docs/
 │   └── auth-workflow.md         # Full sequence diagrams and identity architecture
 │
@@ -228,7 +224,13 @@ The codebase enforces strict testing standards with high coverage:
 
 ---
 
-## 10. Specs & Persistent Memory
+## 10. Memory & Architecture Persistence
 
-- **OpenSpec (SDD)**: Active capability specifications are preserved under [`openspec/specs/`](./openspec/specs/) (`multi-tenant-security`, `workspace-management`, `tenant-data-api`, `auth-ui-session`). Historical implementation records are archived in [`openspec/changes/archive/2026-08-30-three-tier-auth/`](./openspec/changes/archive/2026-08-30-three-tier-auth/).
-- **Engram Persistent Memory**: Architectural decisions and bug fixes are indexed under project `ai-platform` (Observations #51, #52, #53).
+- **Engram Persistent Memory**: All capability specifications, architectural decisions, and bug fixes are indexed under project `ai-platform`:
+  - Observation #51: *Three-Tier Security Architecture & Multi-Tenant Auth*
+  - Observation #52: *Fixed Docker Backend Container Startup and Venv Masking*
+  - Observation #53: *Fixed Next.js Static Env Inlining and Google OAuth Cookie Chunking*
+  - Observation #54: *Spec: Multi-Tenant Security*
+  - Observation #55: *Spec: Workspace Management*
+  - Observation #56: *Spec: Tenant Data API*
+  - Observation #57: *Spec: Auth UI & Session*
