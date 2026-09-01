@@ -26,9 +26,9 @@ services:
       # Mock Supabase env (matches the host's .env.local). In production these
       # come from the Vercel dashboard. The middleware at src/middleware.ts
       # requires NEXT_PUBLIC_SUPABASE_URL to be set at build time or it crashes.
-      - NEXT_PUBLIC_SUPABASE_URL=https://mock.supabase.co
-      - NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY=mock-publishable-key
-      - SUPABASE_SERVICE_ROLE_KEY=mock-service-role-key
+      - NEXT_PUBLIC_SUPABASE_URL=https://xblspjitikbpzdzycifi.supabase.co
+      - NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY=sb_publishable_6FImb0WQJj-kZzbad9PLeQ_jW2M76cF
+      - SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhibHNwaml0aWticHpkenljaWZpIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3NDMwNzI2NiwiZXhwIjoyMDg5ODgzMjY2fQ.8VirMOUvZUxmbBioCUgxt9DF9oku-bYRQ3ghN4yMZ5k
     depends_on:
       api:
         condition: service_healthy
@@ -47,16 +47,21 @@ services:
       # Source: bind mount for hot reload via fastapi dev's watchfiles
       - ./apps/api/main.py:/app/apps/api/main.py:delegated
       - ./apps/api/src:/app/apps/api/src:delegated
-      # Venv: named volume (avoid recreating deps on every container restart)
-      - api_venv:/app/.venv
     # Dev override: use fastapi dev (auto-reload) instead of fastapi run (production CMD).
     # The Dockerfile's CMD is production-ready; docker-compose overrides it for dev.
     # We invoke via `python -m fastapi` to avoid the stale-shebang problem (see Dockerfile).
     command: ["python", "-m", "fastapi", "dev", "apps/api/main.py", "--host", "0.0.0.0", "--port", "8000"]
     environment:
       - PYTHONUNBUFFERED=1
+      - PYTHONPATH=/app/apps/api/src:/app/apps/api:/app
+      - APP_ENV=development
+      - SUPABASE_URL=https://xblspjitikbpzdzycifi.supabase.co
+      - SUPABASE_PUBLISHABLE_KEY=sb_publishable_6FImb0WQJj-kZzbad9PLeQ_jW2M76cF
+      - SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhibHNwaml0aWticHpkenljaWZpIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3NDMwNzI2NiwiZXhwIjoyMDg5ODgzMjY2fQ.8VirMOUvZUxmbBioCUgxt9DF9oku-bYRQ3ghN4yMZ5k
+      - SUPABASE_JWT_SECRET=bNjWQAETnKPAuyORB2zcLeX/Or15uExy8f9T3PuKKDECxdw2qP6a2+rxiBCaFZHy5QI2QXinXsu6DsCgW8Lj3Q==
+      - WEBHOOK_SECRET=mock-webhook-secret
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/docs', timeout=2).read()"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/', timeout=2).read()"]
       interval: 30s
       timeout: 3s
       retries: 3
@@ -67,7 +72,6 @@ services:
 volumes:
   web_next:
   web_node_modules:
-  api_venv:
 
 networks:
   ai-platform:

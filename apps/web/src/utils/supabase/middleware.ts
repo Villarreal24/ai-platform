@@ -32,13 +32,37 @@ export function updateSession(request: NextRequest) {
     },
   });
 
-  // Trigger a user retrieval so Supabase can refresh auth cookies when needed.
-  // Only pay the remote Auth round-trip when a session cookie actually exists;
-  // the cookie name embeds the Supabase project ref derived from the API URL.
+  // Derive the expected auth cookie prefix for this Supabase project.
+  // Supabase SSR chunks large sessions (e.g. OAuth with profile metadata) into:
+  // `sb-<project-ref>-auth-token.0`, `sb-<project-ref>-auth-token.1`, etc.
   const projectRef = new URL(supabaseUrl).hostname.split(".")[0];
-  const authCookieName = `sb-${projectRef}-auth-token`;
-  if (request.cookies.getAll().some((c) => c.name === authCookieName)) {
+  const authCookiePrefix = `sb-${projectRef}-auth-token`;
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some(
+      (c) =>
+        c.name === authCookiePrefix ||
+        c.name.startsWith(`${authCookiePrefix}.`),
+    );
+
+  if (hasAuthCookie) {
     void supabase.auth.getUser();
+  }
+
+  const pathname = request.nextUrl?.pathname;
+  if (pathname) {
+    if (pathname.startsWith("/dashboard") && !hasAuthCookie) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      url.searchParams.set("next", pathname);
+      return NextResponse.redirect(url);
+    }
+
+    if (pathname === "/login" && hasAuthCookie) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/dashboard";
+      return NextResponse.redirect(url);
+    }
   }
 
   return response;

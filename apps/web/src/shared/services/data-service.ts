@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { createClient } from "@/utils/supabase/server";
 import { fetchBookingsByWorkspace } from "@/app/api/bookings/_lib/service";
 import { fetchClientsByWorkspace } from "@/app/api/clients/_lib/service";
 import type { ClientRow } from "@/app/api/clients/_lib/types";
@@ -6,7 +7,6 @@ import { fetchAIEventsByWorkspace } from "@/app/api/ai-events/_lib/service";
 import type { AIEventRow } from "@/app/api/ai-events/_lib/types";
 import { payments } from "@/shared/data/payments";
 import { aiEvents } from "@/shared/data/ai-events";
-import { demoWorkspaceId } from "@/utils/supabase/config";
 import type {
   Booking,
   Client,
@@ -16,8 +16,10 @@ import type {
   BookingStatus,
 } from "@/shared/types";
 
+const FALLBACK_WORKSPACE_ID = "00000000-0000-0000-0000-000000000001";
+
 /** Services fetch data from real endpoints or return mock data for other resources.
- *  Bookings now consume real data from Supabase via /api/bookings endpoint. */
+ *  Bookings consume real data from Supabase via /api/bookings endpoint. */
 
 type BookingRow = {
   id: string;
@@ -32,6 +34,28 @@ type BookingRow = {
     name: string;
   } | null;
 };
+
+async function getActiveWorkspaceId(): Promise<string> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) return FALLBACK_WORKSPACE_ID;
+
+    const { data: member } = await supabase
+      .from("workspace_members")
+      .select("workspace_id")
+      .eq("user_id", user.id)
+      .limit(1)
+      .single();
+
+    return member?.workspace_id ?? FALLBACK_WORKSPACE_ID;
+  } catch {
+    return FALLBACK_WORKSPACE_ID;
+  }
+}
 
 function mapApiClientToClient(row: ClientRow): Client {
   return {
@@ -49,7 +73,6 @@ function mapApiClientToClient(row: ClientRow): Client {
 }
 
 function mapApiBookingRowToBooking(row: BookingRow): Booking {
-  // Ensure we have a valid date
   if (!row.date) {
     throw new Error("Missing date field");
   }
@@ -59,7 +82,6 @@ function mapApiBookingRowToBooking(row: BookingRow): Booking {
     throw new Error(`Invalid date: ${row.date}`);
   }
 
-  // Safe date extraction
   const date = dateObj.toISOString().split("T")[0]; // YYYY-MM-DD
   const hours = String(dateObj.getHours()).padStart(2, "0");
   const minutes = String(dateObj.getMinutes()).padStart(2, "0");
@@ -110,8 +132,8 @@ function mapApiAIEventRowToAIEvent(row: AIEventRow): AIEvent {
 // ── Clients ──────────────────────────────────────
 export async function getClientsUncached(): Promise<Client[]> {
   try {
-    const { data, errorMessage } =
-      await fetchClientsByWorkspace(demoWorkspaceId);
+    const workspaceId = await getActiveWorkspaceId();
+    const { data, errorMessage } = await fetchClientsByWorkspace(workspaceId);
     if (errorMessage || data == null) {
       return [];
     }
@@ -127,11 +149,10 @@ export async function getClientById(id: string): Promise<Client | undefined> {
 }
 
 // ── Bookings ─────────────────────────────────────
-/** Loads bookings from Supabase on the server (no HTTP self-fetch — avoids bad base URLs and matches API behavior). */
 export async function getBookingsUncached(): Promise<Booking[]> {
   try {
-    const { data, errorMessage } =
-      await fetchBookingsByWorkspace(demoWorkspaceId);
+    const workspaceId = await getActiveWorkspaceId();
+    const { data, errorMessage } = await fetchBookingsByWorkspace(workspaceId);
     if (errorMessage || data == null) {
       return [];
     }
@@ -188,8 +209,8 @@ export function getPendingRevenue(): number {
 // ── AI Events ────────────────────────────────────
 export async function getAIEventsUncached(): Promise<AIEvent[]> {
   try {
-    const { data, errorMessage } =
-      await fetchAIEventsByWorkspace(demoWorkspaceId);
+    const workspaceId = await getActiveWorkspaceId();
+    const { data, errorMessage } = await fetchAIEventsByWorkspace(workspaceId);
     if (errorMessage || data == null) {
       return [];
     }

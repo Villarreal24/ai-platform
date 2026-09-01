@@ -1,7 +1,6 @@
-import { demoWorkspaceId } from "@/utils/supabase/config";
+import { createClient } from "@/utils/supabase/server";
 import {
   badRequestResponse,
-  forbiddenResponse,
   internalErrorResponse,
   successResponse,
 } from "./_lib/http";
@@ -10,27 +9,47 @@ import { parseWorkspaceIdFromRequest } from "./_lib/validators";
 
 export async function GET(request: Request) {
   try {
-    const { workspaceId: requestedWorkspaceId, error: workspaceValidationError } =
-      parseWorkspaceIdFromRequest(request);
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    const {
+      workspaceId: requestedWorkspaceId,
+      error: workspaceValidationError,
+    } = parseWorkspaceIdFromRequest(request);
 
     if (workspaceValidationError) {
       return badRequestResponse(workspaceValidationError);
     }
 
-    const effectiveWorkspaceId = requestedWorkspaceId ?? demoWorkspaceId;
+    let targetWorkspaceId = requestedWorkspaceId;
 
-    if (effectiveWorkspaceId !== demoWorkspaceId) {
-      return forbiddenResponse("Only Demo Workspace is available in this environment");
+    if (!targetWorkspaceId && user) {
+      const { data: member } = await supabase
+        .from("workspace_members")
+        .select("workspace_id")
+        .eq("user_id", user.id)
+        .limit(1)
+        .single();
+      targetWorkspaceId = member?.workspace_id;
     }
 
-    const { data, errorMessage } = await fetchClientsByWorkspace(effectiveWorkspaceId);
+    if (!targetWorkspaceId) {
+      return successResponse("", []);
+    }
+
+    const { data, errorMessage } =
+      await fetchClientsByWorkspace(targetWorkspaceId);
 
     if (errorMessage) {
       return internalErrorResponse("Failed to fetch clients");
     }
 
-    return successResponse(effectiveWorkspaceId, data ?? []);
+    return successResponse(targetWorkspaceId, data ?? []);
   } catch {
-    return internalErrorResponse("Unexpected server error while fetching clients");
+    return internalErrorResponse(
+      "Unexpected server error while fetching clients",
+    );
   }
 }

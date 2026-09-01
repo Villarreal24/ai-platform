@@ -55,15 +55,15 @@ COPY --from=builder --chown=app:app /builder/apps/api /app/apps/api
 ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONPATH=/app
+    PYTHONPATH=/app/apps/api/src:/app/apps/api:/app
 
 USER app
 
 EXPOSE 8000
 
-# Healthcheck hits the Swagger UI endpoint. FastAPI auto-exposes /docs and /openapi.json.
+# Healthcheck hits the dedicated /health/ endpoint.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=15s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/docs', timeout=2).read()"
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/', timeout=2).read()"
 
 # Production command. Railway terminates TLS at the edge, so --proxy-headers
 # is required for correct request.client / request.url.scheme behind their proxy.
