@@ -56,6 +56,9 @@ env/
 # Engram local config
 .engram/
 
+# Ephemeral agent plans (persisted via Engram instead)
+.agents/plans/
+
 # Logs
 *.log
 npm-debug.log*
