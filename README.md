@@ -37,9 +37,6 @@ ai-platform/
 │   └── migrations/
 │       └── 001_multi_tenant_auth.sql # Multi-tenant schema, workspace_members & RLS
 │
-├── docs/
-│   └── auth-workflow.md         # Full sequence diagrams and identity architecture
-│
 ├── docker-compose.yml           # Local dev orchestration (FE :3000, BE :8000)
 ├── Makefile                     # Developer targets (make run, test, codegen, etc.)
 └── AGENTS.md                    # 4R code review standards (5 GGA pillars)
@@ -234,3 +231,4 @@ The codebase enforces strict testing standards with high coverage:
   - Observation #55: *Spec: Workspace Management*
   - Observation #56: *Spec: Tenant Data API*
   - Observation #57: *Spec: Auth UI & Session*
+  - Observation #58: *Auth Workflow & Sequence Diagrams*
