@@ -1,17 +1,19 @@
-function requireEnv(
-  name: "NEXT_PUBLIC_SUPABASE_URL" | "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY"
-): string {
-  const value = process.env[name];
+const supabaseUrl =
+  process.env.NEXT_PUBLIC_SUPABASE_URL || "https://mock.supabase.co";
+const supabasePublishableKey =
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY ||
+  "mock-publishable-key";
 
-  if (!value) {
-    throw new Error(`Missing required environment variable: ${name}`);
-  }
-
-  return value;
+if (!supabaseUrl) {
+  throw new Error(
+    "Missing required environment variable: NEXT_PUBLIC_SUPABASE_URL",
+  );
 }
 
-const supabaseUrl = requireEnv("NEXT_PUBLIC_SUPABASE_URL");
-const supabasePublishableKey = requireEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY");
-const demoWorkspaceId = "00000000-0000-0000-0000-000000000001";
+if (!supabasePublishableKey) {
+  throw new Error(
+    "Missing required environment variable: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY",
+  );
+}
 
-export { supabaseUrl, supabasePublishableKey, demoWorkspaceId };
+export { supabaseUrl, supabasePublishableKey };

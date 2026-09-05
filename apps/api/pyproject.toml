@@ -6,6 +6,10 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "fastapi[standard]>=0.141.1",
+    "pyjwt[crypto]>=2.10.1",
+    "pydantic-settings>=2.9.1",
+    "supabase>=2.15.0",
+    "httpx>=0.28.1",
 ]
 
 [project.scripts]
@@ -14,3 +18,20 @@ ai-platform-api = "ai_platform_api:main"
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.4",
+    "pytest-asyncio>=0.25.3",
+    "pytest-cov>=6.0.0",
+    "ruff>=0.11.0",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+
+[tool.coverage.run]
+source = ["src/ai_platform_api", "main.py"]
+omit = ["tests/*"]

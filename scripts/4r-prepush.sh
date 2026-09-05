@@ -31,8 +31,8 @@ if [[ "${GGA_SKIP_PREPUSH:-0}" == "1" ]]; then
 fi
 
 # --- 1. Read git's pre-push arguments ----------------------------------------
-# git passes: <remote_name> <remote_url> to pre-push.
-remote="${1:-}"
+# git passes: <remote_name> <remote_url> to pre-push. Default to origin if manual.
+remote="${1:-origin}"
 url="${2:-}"
 
 if [[ -z "$remote" ]]; then

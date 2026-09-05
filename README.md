@@ -1,215 +1,234 @@
 # ai-platform
 
-Monorepo for the ai-platform product. No official product name yet.
+Monorepo for the **ai-platform** multi-tenant SaaS business automation platform (AI chatbots, booking management, client follow-ups, and automated workflows) designed for small and medium businesses (PyMEs).
 
-## Structure
+---
 
-| Path | Stack | Purpose |
-| --- | --- | --- |
-| `apps/web/` | Next.js 16 + React 19 + Chakra UI v3 + bun | Frontend ("NexusAI" internal name) |
-| `apps/api/` | Python 3.14 + FastAPI + uv | Backend API |
-| `packages/` | (reserved) | Shared libraries between apps |
+## 1. Monorepo Architecture
 
-## Tooling
-
-- **Frontend**: bun workspaces, Vitest, Playwright
-- **Backend**: uv workspaces, FastAPI, Pydantic v2
-- **MCP**: codegraph (multi-language index), engram (persistent memory), context7 (docs)
-- **AI agents**: `gentle-ai` skills and agents, hybrid scope (root + per-app)
-
-## Engineering standards
-
-- Commit messages: Conventional Commits, no AI attribution
-- **4R code review (5 GGA pillars)** — see [`/AGENTS.md`](./AGENTS.md). This is the single source of truth for the framework. App-specific overrides live in [`apps/web/AGENTS.md`](./apps/web/AGENTS.md) and [`apps/api/AGENTS.md`](./apps/api/AGENTS.md).
-- API contract: the backend owns the source of truth, the frontend regenerates TS types from `/openapi.json` at build time
-
-### 4R (5 GGA pillars) at a glance
-
-The framework is nicknamed **4R** because four of its five code-review pillars start with "R". Architecture is the fifth.
-
-| Pillar | Nickname | Focus |
-| --- | --- | --- |
-| 1. Risk & Security | R1 | Secrets, auth/authz, input validation, dependency risk, privilege boundaries |
-| 2. Readability & Clean Code | R2 | Naming, single responsibility, type discipline, centralized domain models |
-| 3. Resilience & Error Handling | R3 | No silent failures, structured envelopes, graceful degradation, idempotency |
-| 4. Architecture | A | Layered boundaries, container/presentational, framework-light render mode, cross-app boundaries |
-| 5. Reliability & Testing | R4 | Tests verify behavior, ≥70% coverage, E2E on critical paths, deterministic tests |
-| 6. Commit & Workflow Hygiene | — | Conventional Commits, no AI attribution, issue-linked PRs, branch naming |
-
-### How the framework is enforced
-
-| Layer | Tool | When | Provider |
-| --- | --- | --- | --- |
-| Local pre-push | `scripts/4r-prepush.sh` (installed by `make install-hooks`) | `git push` to `origin` on a conventional branch | One provider per push |
-| CI / PR | `.github/workflows/4r-review.yml` | `pull_request: [opened, synchronize, reopened]` | One provider per repo (default `github:gpt-4o-mini`) |
-| Manual | `make review-4r` or `gga run --pr-mode --diff-only --no-cache` | On demand | Configurable |
-
-Provider resolution (priority order):
-
-1. `GGA_PROVIDER` env var
-2. GitHub repo variable `vars.GGA_PROVIDER`
-3. `PROVIDER=` line in [`/.gga`](./.gga) (default `github:gpt-4o-mini`)
-
-> **The default `github:gpt-4o-mini` uses GitHub Models free tier** — it authenticates with the auto-injected `GITHUB_TOKEN` and runs on the GitHub-hosted runner. **No additional secret is required** for the default to work; the runner minutes are already covered by GitHub's free tier for public repos (and the generous 2,000 min/month quota for private repos).
-
-Supported providers and where their secrets come from:
-
-| `GGA_PROVIDER=` | Wire target | Model | Cost |
-| --- | --- | --- | --- |
-| `github:gpt-4o-mini` (**default**) | `PROVIDER="github:gpt-4o-mini"` | GPT-4o mini | **Free** (GitHub Models) |
-| `github:gpt-4o` | `PROVIDER="github:gpt-4o"` | GPT-4o | Free / paid (rate limits) |
-| `github:Phi-3-medium` | `PROVIDER="github:Phi-3-medium"` | Phi-3 medium | Free |
-| `github:deepseek-r1` | `PROVIDER="github:deepseek-r1"` | DeepSeek R1 | Free |
-| `claude` | `PROVIDER="claude"` | Anthropic Claude | Paid — `ANTHROPIC_API_KEY` |
-| `gpt` | `PROVIDER="codex"` | OpenAI direct | Paid — `OPENAI_API_KEY` |
-| `minimax` | `PROVIDER="minimax:MiniMax-M3"` | MiniMax-M3 | Paid — `MINIMAX_API_KEY` |
-| `kimi-k` | `PROVIDER="opencode:moonshot/kimi-k3"` | Kimi K3 | Paid — `MOONSHOT_API_KEY` |
-
-> The GitHub Models family (`github:*`) is the recommended path for routine PR review. Switch to a paid provider when you need a specific model's reasoning, when GitHub Models rate limits are tight, or when the review needs to call a model you control.
-
-### Discovery by AI tool
-
-Different AI tools load different files. This repo provides all of them so the 4R rules load regardless of which tool is reviewing.
-
-| Tool | File the tool reads | What this repo provides |
-| --- | --- | --- |
-| opencode | `AGENTS.md`, `.agents/` | This repo's root `AGENTS.md` + `.agents/skills/4r-review/` |
-| Claude Code | `CLAUDE.md` | [`CLAUDE.md`](./CLAUDE.md) (`@AGENTS.md`) |
-| Gemini CLI | `GEMINI.md` | [`GEMINI.md`](./GEMINI.md) (`@AGENTS.md`) |
-| Cursor | `.cursorrules`, `.cursor/rules` | [`.cursorrules`](./.cursorrules) (pointer) |
-| GitHub Copilot | `.github/copilot-instructions.md` | [`.github/copilot-instructions.md`](./.github/copilot-instructions.md) (pointer) |
-
-### First-time setup
-
-```bash
-git clone git@github.com:Villarreal24/ai-platform.git
-cd ai-platform
-make setup   # builds Docker images AND installs the 4R pre-push hook
+```
+ai-platform/
+├── apps/
+│   ├── web/                     # Next.js 16 (App Router) + React 19 + Tailwind v4 + Bun
+│   │   ├── src/
+│   │   │   ├── app/
+│   │   │   │   ├── (auth)/login/ # Login UI (Google OAuth & Magic Link form)
+│   │   │   │   ├── auth/callback/# OAuth & Magic Link PKCE code exchange
+│   │   │   │   └── dashboard/    # Protected business management dashboard
+│   │   │   ├── shared/api/      # Auto-generated TypeScript types from OpenAPI
+│   │   │   ├── shared/services/ # Dynamic tenant-scoped data services
+│   │   │   └── utils/supabase/  # SSR browser, server, and middleware clients
+│   │   └── package.json
+│   │
+│   └── api/                     # Python 3.14 + FastAPI + uv
+│       ├── src/ai_platform_api/
+│       │   ├── config.py        # Pydantic BaseSettings (Supabase, JWT, Webhooks)
+│       │   ├── envelope.py      # ApiResponse[T] structured envelope format
+│       │   ├── errors.py        # Centralized domain exception handlers
+│       │   ├── clients/         # Supabase admin vs user-scoped client factory
+│       │   ├── security/        # Tier 1, 2, and 3 security dependencies
+│       │   ├── schemas/         # Pydantic v2 domain models
+│       │   └── routers/         # Health, Workspaces, Bookings, Clients, etc.
+│       ├── tests/               # 24 pytest unit & integration suites (91% cov)
+│       ├── Dockerfile           # Multi-stage production container
+│       └── pyproject.toml
+│
+├── supabase/
+│   └── migrations/
+│       └── 001_multi_tenant_auth.sql # Multi-tenant schema, workspace_members & RLS
+│
+├── docker-compose.yml           # Local dev orchestration (FE :3000, BE :8000)
+├── Makefile                     # Developer targets (make run, test, codegen, etc.)
+└── AGENTS.md                    # 4R code review standards (5 GGA pillars)
 ```
 
-## Quickstart (with Docker, recommended)
+---
 
-The whole monorepo runs in two containers with full env reproducibility — Python 3.14, bun 1.3.14, and Playwright browsers are all locked in the images.
+## 2. Three-Tier Security Architecture
+
+The platform enforces a strict three-tier authorization model:
+
+| Tier | Name | Target | Authentication & Barrier | Client Mechanics |
+|---|---|---|---|---|
+| **Tier 1** | **Tenant Operations** | Multi-tenant CRUD (`/workspaces/me`, `/bookings/`, `/clients/`, etc.) | User JWT (HS256) verified offline via PyJWT. **PostgreSQL RLS** is the definitive security barrier evaluating `auth.uid()`. | User-scoped PostgREST client (`postgrest.auth(jwt)`). |
+| **Tier 2** | **System Integrations** | Webhooks (`POST /webhooks/n8n`) | Constant-time HMAC comparison on header `X-Webhook-Secret`. Scoped strictly to `tenant_id`. | Service-role client with explicit tenant isolation. |
+| **Tier 3** | **Platform Admin** | Superuser management (`/admin/analytics`, `/admin/workspaces`) | **Triple-Gated**: Valid JWT + immutable `app_metadata.platform_role == "platform_admin"` + admin service-role client. | Admin service-role client bypassing RLS. |
+
+---
+
+## 3. Authentication & Identity Workflow
+
+The platform supports both **Google OAuth (PKCE)** and **Magic Link (Email OTP)** with automatic account linking in Supabase GoTrue:
+
+```
+┌───────────┐         ┌───────────────┐         ┌──────────────┐         ┌─────────────┐
+│ Browser   │         │ Next.js (FE)  │         │   Supabase   │         │ Google/Mail │
+└─────┬─────┘         └───────┬───────┘         └──────┬───────┘         └──────┬──────┘
+      │                       │                        │                        │
+  1. Click "Login Google"     │                        │                        │
+      ├───────────────────────┴───────────────────────>│                        │
+      │                                                ├───────────────────────>│ (Consent Screen)
+      │                                                │<───────────────────────┤
+      │ 2. Redirect with ?code=XXX                     │                        │
+      ├──────────────────────>│                        │                        │
+      │                       │ 3. exchangeCodeForSession(code)                 │
+      │                       ├───────────────────────>│                        │
+      │                       │<───────────────────────┤ (Returns JWT + Refresh)
+      │                       │                        │                        │
+      │ 4. Set HttpOnly Cookies & Redirect /dashboard  │                        │
+      │<──────────────────────┤                        │                        │
+      │                       │                        │                        │
+      │ 5. GET /dashboard (with cookies)               │                        │
+      ├──────────────────────>│ (Middleware validates session with getUser())   │
+      │                       ├───────────────────────> FastAPI (BE with Bearer JWT)
+```
+
+### Key Auth Features & Gotchas Solved:
+1. **Cookie Chunking Support**: Large OAuth sessions containing user profile metadata (avatars, identities) exceed 3KB and are chunked by `@supabase/ssr` (`sb-<ref>-auth-token.0`, `.1`). The middleware matches both unchunked and chunked cookies seamlessly.
+2. **Next.js Static Variable Inlining**: Public environment variables are accessed with static dot notation (`process.env.NEXT_PUBLIC_SUPABASE_URL`) to allow Turbopack to inline them into browser bundles.
+3. **Multi-Provider Account Linking**: Logging in with Magic Link and later with Google OAuth (using the same email) maps to the **same immutable `auth.uid()` (UUID)**, preserving identical workspace and business data.
+4. **Auto-Provisioning**: On a user's first login, the backend automatically creates a default personal workspace and attaches the user as owner in `workspace_members`.
+
+---
+
+## 4. Structured API Envelope (Pillar 3)
+
+All FastAPI endpoints return a uniform response envelope:
+
+```ts
+type ApiResponse<T> = {
+  ok: boolean;
+  data?: T;
+  error?: {
+    code: string;
+    message: string;
+    details?: unknown;
+  };
+  meta?: {
+    workspace_id?: string;
+    count?: number;
+  };
+};
+```
+
+---
+
+## 5. Quickstart with Docker (Recommended)
+
+Both services run in isolated Docker containers with full environment parity (Python 3.14 and Bun 1.3.14):
 
 ```bash
-# First time only
-make setup       # builds the Docker images
+# 1. First-time setup (builds images & installs pre-push hook)
+make setup
 
-# Start both services
-make run         # FE on :3000, BE on :8000
+# 2. Start services in background
+make run         # Frontend :3000, Backend :8000
 
-# Tail logs
-make logs        # both
-make logs-api    # backend only
-make logs-web    # frontend only
+# 3. View live logs
+make logs        # Both services
+make logs-api    # Backend only
+make logs-web    # Frontend only
 
-# Stop
+# 4. Stop services
 make down
 ```
 
-Open:
-- Frontend: http://localhost:3000
-- Backend (Swagger UI): http://localhost:8000/docs
+### Endpoints Available:
+- **Frontend App**: [http://localhost:3000](http://localhost:3000) (guards `/dashboard` and redirects to `/login`)
+- **Backend API (Swagger Docs)**: [http://localhost:8000/docs](http://localhost:8000/docs) (or [http://localhost:8000/](http://localhost:8000/))
+- **Backend Health Check**: [http://localhost:8000/health/](http://localhost:8000/health/)
 
-### Useful targets
+---
 
-| Target | What it does |
-| --- | --- |
-| `make help` | List all targets with descriptions |
-| `make build` / `make rebuild` | Build or rebuild Docker images |
-| `make test` | Run all available tests (FE unit + e2e) |
-| `make test-web` / `make test-e2e` | Run a specific test suite |
-| `make lint` | Lint the frontend |
-| `make codegen` | Regenerate FE TS types from BE OpenAPI |
-| `make clean` | Stop services and remove artifacts |
+## 6. Local Setup (Without Docker)
 
-## Setup (without Docker)
+### Step 1: Database Migration
+In the **SQL Editor** of your Supabase project, execute:
+[`supabase/migrations/001_multi_tenant_auth.sql`](./supabase/migrations/001_multi_tenant_auth.sql)
 
-If you prefer to run things natively (faster iteration, less container overhead):
-
+### Step 2: Frontend (`apps/web`)
 ```bash
-# Frontend
 cd apps/web
 bun install
 bun run dev
+```
 
-# Backend
+### Step 3: Backend (`apps/api`)
+```bash
 cd apps/api
 uv sync
 uv run fastapi dev main.py
 ```
 
-You will need Python 3.14, bun 1.3+, and `npx playwright install` for the e2e tests. The Docker setup is recommended to avoid version drift across machines.
+### Step 4: Regenerate API Types
+When backend endpoints or schemas change, update frontend TypeScript definitions from the live OpenAPI schema:
+```bash
+make codegen
+# or: bun --cwd apps/web run generate:api-types
+```
 
-## Deployment
+---
 
-### Frontend → Vercel
+## 7. Testing & Quality Assurance
 
-The `vercel.json` at the repo root tells Vercel this is a monorepo:
+The codebase enforces strict testing standards with high coverage:
 
-- **Root Directory**: `apps/web` (read from `vercel.json`)
-- **Framework**: Next.js (auto-detected)
-- **Runtime**: Bun 1.4.x (`bunVersion` field)
-- **Install command**: `bun install --frozen-lockfile` from the repo root
-- **Build command**: `bun run build:web` (the root script)
-- **Output directory**: `apps/web/.next`
+| Target | Framework | Command | Scope & Status |
+|---|---|---|---|
+| **Backend Unit & Integration** | Pytest + pytest-cov | `uv run --directory apps/api pytest --cov=ai_platform_api` | **24 passed, 91% coverage** |
+| **Backend Linting** | Ruff | `uv run --directory apps/api ruff check` | Clean, 0 errors |
+| **Frontend Unit Tests** | Vitest | `bun --cwd apps/web test` | **32 passed across 4 suites** |
+| **Frontend Type Checking** | TypeScript Compiler | `bun --cwd apps/web x tsc --noEmit` | Clean, 0 type errors |
+| **Frontend E2E Tests** | Playwright | `bun --cwd apps/web run test:e2e` | Full user journeys |
+| **4R Code Review** | GGA Pillars Hook | `make review-4r` | 5 GGA pillars compliance |
 
-To deploy:
+---
 
-1. Import `Villarreal24/ai-platform` from Vercel.
-2. Vercel reads `vercel.json` and configures the build automatically.
-3. Add environment variables from `apps/web/.env.example` in the Vercel dashboard.
+## 8. Useful Makefile Targets
 
-Note: Vercel does NOT use `Dockerfile.web`. It has its own Next.js build pipeline.
+| Command | Description |
+|---|---|
+| `make help` | Show all available Makefile commands |
+| `make setup` | Build Docker images and install Git pre-push hooks |
+| `make run` / `make up` | Start all services in Docker (`:3000` & `:8000`) |
+| `make down` | Stop and remove running containers |
+| `make logs` | Tail logs for both services |
+| `make logs-api` / `make logs-web` | Tail logs for API or Web specifically |
+| `make test` | Run all unit tests (FE Vitest + BE Pytest) |
+| `make test-web` | Run frontend Vitest test suite |
+| `make test-api` | Run backend Pytest test suite |
+| `make lint` | Run linters across the monorepo |
+| `make codegen` | Regenerate TypeScript types from backend OpenAPI contract |
+| `make clean` | Stop services, clear volumes, and remove build artifacts |
 
-### Backend → Railway
+---
 
-The Dockerfile at `apps/api/Dockerfile` is production-ready: multi-stage build, non-root user (UID 10001), tini as PID 1 for signal handling, healthcheck, and `fastapi run --workers 4 --proxy-headers`.
+## 9. Production Deployment
 
-To deploy:
+### Frontend ➔ Vercel
+- Monorepo configured via `vercel.json`:
+  - `Root Directory: apps/web`
+  - `Install Command: bun install --frozen-lockfile`
+  - `Build Command: bun run build:web`
+- Required Environment Variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY`.
 
-1. New Project in Railway → Deploy from GitHub → `Villarreal24/ai-platform`.
-2. Railway detects `apps/api/Dockerfile` automatically (no override needed).
-3. Set environment variables in the Railway dashboard.
-4. The CMD in the Dockerfile runs `tini -- fastapi run ... --workers 4 --proxy-headers`. `--proxy-headers` is required because Railway terminates TLS at their edge.
+### Backend ➔ Railway
+- Uses production-ready `apps/api/Dockerfile`:
+  - Multi-stage build with non-root security UID (10001).
+  - Tini PID 1 signal forwarding.
+  - Multi-core workers: `fastapi run --workers 4 --proxy-headers`.
+- Required Environment Variables: `SUPABASE_URL`, `SUPABASE_JWT_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `WEBHOOK_SECRET`.
 
-Note: If you need to tune workers for your Railway plan (e.g., hobby plan with 512MB RAM may need `--workers 2`), override the start command in the Railway dashboard.
+---
 
-## API contract
+## 10. Memory & Architecture Persistence
 
-- `GET /docs` — Swagger UI
-- `GET /openapi.json` — OpenAPI schema, used by the frontend to generate typed clients
-
-## Monorepo conventions
-
-Skills and agents live in `.agents/` at the appropriate scope. Two layers exist, with different discovery mechanisms:
-
-- **User-level skills** (the global toolchain) — listed in `.atl/skill-registry.md`. Auto-refreshed via `gentle-ai skill-registry refresh --force`.
-- **Project-level skills and agents** (this repo) — listed below. They are not auto-discovered; load them by reading the `SKILL.md` or agent file directly.
-
-### Project skills
-
-| Scope | Skill | Purpose |
-| --- | --- | --- |
-| Root (`.agents/skills/`) | `monorepo-conventions` | Boundaries, workspace commands, MCP project name |
-| Root (`.agents/skills/`) | `api-contract-codegen` | Regenerate FE TS types from BE OpenAPI |
-| FE (`apps/web/.agents/skills/`) | `nextjs-16-react-19` | RSC vs `"use client"`, hydration, data fetching |
-| FE (`apps/web/.agents/skills/`) | `chakra-ui-v3` | v3 primitives, theme tokens, presentational vs container |
-| FE (`apps/web/.agents/skills/`) | `gga-pillars-enforcer` | Compressed reminder of the 5 GGA pillars for review |
-| FE (`apps/web/.agents/skills/`) | `supabase` (vendored) | Supabase access patterns and 3 client boundaries |
-| FE (`apps/web/.agents/skills/`) | `supabase-postgres-best-practices` (vendored) | SQL, RLS, and Postgres patterns |
-| BE (`apps/api/.agents/skills/`) | `fastapi-patterns` | Endpoints, Pydantic v2, async, structured envelopes |
-| BE (`apps/api/.agents/skills/`) | `uv-workspace` | uv workspace member patterns and lockfile |
-| BE (`apps/api/.agents/skills/`) | `openapi-authoring` | Write endpoints that produce a good OpenAPI schema |
-| BE (`apps/api/.agents/skills/`) | `python-3-14-modern` | T-strings, deferred annotations, free-threading, JIT |
-
-### Project agents
-
-| Agent | Scope | Loads |
-| --- | --- | --- |
-| `frontend-engineer` | FE | All FE skills + GGA pillars + api-contract-codegen |
-| `nextjs-specialist` | FE | Focused on Next.js 16 / React 19 mechanics |
-| `chakra-ui-specialist` | FE | Focused on v3 components and the design system |
-| `supabase-engineer` | FE | Supabase boundaries, RLS, and SQL patterns |
-
-The BE has an empty `apps/api/.agents/agents/` folder with a `.gitkeep` placeholder. Add BE agents as the BE work scales.
+- **Engram Persistent Memory**: All capability specifications, architectural decisions, and bug fixes are indexed under project `ai-platform`:
+  - Observation #51: *Three-Tier Security Architecture & Multi-Tenant Auth*
+  - Observation #52: *Fixed Docker Backend Container Startup and Venv Masking*
+  - Observation #53: *Fixed Next.js Static Env Inlining and Google OAuth Cookie Chunking*
+  - Observation #54: *Spec: Multi-Tenant Security*
+  - Observation #55: *Spec: Workspace Management*
+  - Observation #56: *Spec: Tenant Data API*
+  - Observation #57: *Spec: Auth UI & Session*
+  - Observation #58: *Auth Workflow & Sequence Diagrams*

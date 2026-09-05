@@ -43,9 +43,10 @@ class ApiResponse(BaseModel, Generic[T]):
     error: ErrorPayload | None = None
     meta: dict[str, Unknown] = Field(default_factory=dict)
 
+
 class ErrorPayload(BaseModel):
-    code: str          # stable, machine-readable (e.g. "booking_not_found")
-    message: str       # human-readable, may include locale later
+    code: str  # stable, machine-readable (e.g. "booking_not_found")
+    message: str  # human-readable, may include locale later
     details: Unknown = None
 ```
 

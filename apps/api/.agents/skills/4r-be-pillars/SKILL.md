@@ -53,10 +53,12 @@ from pydantic import BaseModel, Field
 
 T = TypeVar("T")
 
+
 class ErrorPayload(BaseModel):
-    code: str                # stable, machine-readable (e.g. "booking_not_found")
-    message: str             # human-readable
+    code: str  # stable, machine-readable (e.g. "booking_not_found")
+    message: str  # human-readable
     details: dict | None = None
+
 
 class ApiResponse(BaseModel, Generic[T]):
     ok: bool

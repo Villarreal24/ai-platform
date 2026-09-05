@@ -32,6 +32,8 @@ env/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+.coverage
+.coverage.*
 
 # Testing artifacts
 /coverage
@@ -53,6 +55,10 @@ env/
 
 # Engram local config
 .engram/
+
+# Ephemeral agent plans & specs (persisted via Engram instead)
+.agents/plans/
+openspec/
 
 # Logs
 *.log
