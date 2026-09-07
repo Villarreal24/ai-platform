@@ -1,18 +1,30 @@
-"""Offline JWT verification for Supabase Auth — shared across tiers.
+"""JWT verification for Supabase Auth — supporting JWKS (ES256/RS256) & HS256."""
 
-Verifies Supabase JWTs using PyJWT with the project's JWT secret (HS256).
-No network call — fast and stateless.
-"""
-
+from functools import lru_cache
+import logging
 from typing import Annotated, Any
 
 import jwt
+from jwt import PyJWKClient, PyJWKClientError
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from ai_platform_api.config import settings
 
+logger = logging.getLogger("ai_platform_api.security.jwt")
 security = HTTPBearer()
+
+
+@lru_cache(maxsize=1)
+def get_jwks_client() -> PyJWKClient:
+    """Return cached PyJWKClient for Supabase OpenID JWKS keys."""
+    jwks_url = f"{settings.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"
+    return PyJWKClient(
+        jwks_url,
+        cache_keys=True,
+        max_cached_keys=16,
+        lifespan=3600,
+    )
 
 
 class AuthenticatedUser:
@@ -43,31 +55,61 @@ class AuthenticatedUser:
         self.user_metadata = user_metadata or {}
 
 
-async def get_current_user(
-    credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)],
-) -> AuthenticatedUser:
-    """Verify Supabase JWT offline without network calls.
-
-    Returns an AuthenticatedUser with verified claims.
-    """
-    token = credentials.credentials
+def decode_supabase_jwt(token: str) -> dict[str, Any]:
+    """Decode and verify Supabase JWT supporting both JWKS (ES256/RS256) and HS256."""
     try:
-        payload = jwt.decode(
-            token,
-            settings.supabase_jwt_secret,
-            algorithms=["HS256"],
-            audience="authenticated",
-        )
+        header = jwt.get_unverified_header(token)
+    except Exception as exc:
+        logger.warning("Failed to parse JWT header: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or malformed token header",
+        ) from exc
+
+    alg = header.get("alg", "HS256")
+
+    try:
+        if alg in ("ES256", "RS256"):
+            jwks_client = get_jwks_client()
+            signing_key = jwks_client.get_signing_key_from_jwt(token)
+            return jwt.decode(
+                token,
+                signing_key.key,
+                algorithms=[alg],
+                audience="authenticated",
+            )
+        elif alg == "HS256":
+            return jwt.decode(
+                token,
+                settings.supabase_jwt_secret,
+                algorithms=["HS256"],
+                audience="authenticated",
+            )
+        else:
+            logger.warning("Unsupported JWT algorithm: %s", alg)
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=f"Unsupported token algorithm: {alg}",
+            )
     except jwt.ExpiredSignatureError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token has expired",
         ) from exc
-    except jwt.InvalidTokenError as exc:
+    except (jwt.InvalidTokenError, PyJWKClientError) as exc:
+        logger.warning("JWT verification failed for alg %s: %s", alg, exc)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or malformed token",
         ) from exc
+
+
+async def get_current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)],
+) -> AuthenticatedUser:
+    """Verify Supabase JWT and return an AuthenticatedUser with verified claims."""
+    token = credentials.credentials
+    payload = decode_supabase_jwt(token)
 
     user_id = payload.get("sub")
     if not user_id:

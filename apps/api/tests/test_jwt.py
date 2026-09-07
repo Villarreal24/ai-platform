@@ -1,7 +1,9 @@
-"""Unit tests for offline JWT verification in ai_platform_api.security.jwt."""
+"""Unit tests for JWT verification in ai_platform_api.security.jwt."""
 
 import time
+from unittest.mock import MagicMock, patch
 
+from cryptography.hazmat.primitives.asymmetric import ec
 import jwt
 import pytest
 from fastapi import HTTPException, status
@@ -20,7 +22,7 @@ def create_test_jwt(
     expires_in: int = 3600,
     audience: str = "authenticated",
 ) -> str:
-    """Helper to generate JWT tokens signed with test secret."""
+    """Helper to generate JWT tokens signed with test secret (HS256)."""
     now = int(time.time())
     payload = {
         "sub": sub,
@@ -90,3 +92,57 @@ async def test_get_current_user_missing_sub():
         await get_current_user(credentials)
 
     assert exc_info.value.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+@pytest.mark.asyncio
+async def test_get_current_user_unsupported_algorithm():
+    now = int(time.time())
+    payload = {
+        "sub": "user-none",
+        "email": "none@example.com",
+        "aud": "authenticated",
+        "iat": now,
+        "exp": now + 3600,
+    }
+    # Create token with unsupported algorithm header
+    token = jwt.encode(payload, "secret-key-that-is-sufficiently-long-for-hmac-sha512-test-case!!", algorithm="HS512")
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
+
+    with pytest.raises(HTTPException) as exc_info:
+        await get_current_user(credentials)
+
+    assert exc_info.value.status_code == status.HTTP_401_UNAUTHORIZED
+    assert "unsupported" in str(exc_info.value.detail).lower()
+
+
+@pytest.mark.asyncio
+async def test_get_current_user_valid_es256_token():
+    private_key = ec.generate_private_key(ec.SECP256R1())
+    public_key = private_key.public_key()
+
+    now = int(time.time())
+    payload = {
+        "sub": "user-es256",
+        "email": "es256@example.com",
+        "aud": "authenticated",
+        "iat": now,
+        "exp": now + 3600,
+        "app_metadata": {"role": "tenant_owner"},
+        "user_metadata": {"full_name": "Tenant Owner"},
+    }
+    token = jwt.encode(payload, private_key, algorithm="ES256", headers={"kid": "mock-kid"})
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
+
+    mock_signing_key = MagicMock()
+    mock_signing_key.key = public_key
+
+    mock_jwks_client = MagicMock()
+    mock_jwks_client.get_signing_key_from_jwt.return_value = mock_signing_key
+
+    with patch("ai_platform_api.security.jwt.get_jwks_client", return_value=mock_jwks_client):
+        user = await get_current_user(credentials)
+
+    assert user.user_id == "user-es256"
+    assert user.email == "es256@example.com"
+    assert user.user_metadata.get("full_name") == "Tenant Owner"
+    mock_jwks_client.get_signing_key_from_jwt.assert_called_once_with(token)
