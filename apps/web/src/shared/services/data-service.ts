@@ -1,12 +1,5 @@
 import { cache } from "react";
-import { createClient } from "@/utils/supabase/server";
-import { fetchBookingsByWorkspace } from "@/app/api/bookings/_lib/service";
-import { fetchClientsByWorkspace } from "@/app/api/clients/_lib/service";
-import type { ClientRow } from "@/app/api/clients/_lib/types";
-import { fetchAIEventsByWorkspace } from "@/app/api/ai-events/_lib/service";
-import type { AIEventRow } from "@/app/api/ai-events/_lib/types";
-import { payments } from "@/shared/data/payments";
-import { aiEvents } from "@/shared/data/ai-events";
+import { apiFetch } from "@/shared/api/client";
 import type {
   Booking,
   Client,
@@ -16,55 +9,60 @@ import type {
   BookingStatus,
 } from "@/shared/types";
 
-const FALLBACK_WORKSPACE_ID = "00000000-0000-0000-0000-000000000001";
+// ── Wire schemas from FastAPI Backend ────────────────────────────
 
-/** Services fetch data from real endpoints or return mock data for other resources.
- *  Bookings consume real data from Supabase via /api/bookings endpoint. */
-
-type BookingRow = {
+interface BookingApiResponse {
   id: string;
   workspace_id: string;
   client_id: string;
   title: string;
-  date: string; // ISO timestamp
+  date: string;
   status: string;
   notes: string | null;
-  created_at: string; // ISO timestamp
-  clients?: {
-    name: string;
-  } | null;
-};
-
-async function getActiveWorkspaceId(): Promise<string> {
-  try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) return FALLBACK_WORKSPACE_ID;
-
-    const { data: member } = await supabase
-      .from("workspace_members")
-      .select("workspace_id")
-      .eq("user_id", user.id)
-      .limit(1)
-      .single();
-
-    return member?.workspace_id ?? FALLBACK_WORKSPACE_ID;
-  } catch {
-    return FALLBACK_WORKSPACE_ID;
-  }
+  client_name?: string | null;
+  created_at: string;
 }
 
-function mapApiClientToClient(row: ClientRow): Client {
+interface ClientApiResponse {
+  id: string;
+  workspace_id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  notes?: string | null;
+  created_at: string;
+}
+
+interface PaymentApiResponse {
+  id: string;
+  workspace_id: string;
+  booking_id: string | null;
+  amount: number;
+  status: string;
+  currency: string;
+  method?: string | null;
+  client_name?: string | null;
+  created_at: string | null;
+}
+
+interface AIEventApiResponse {
+  id: string;
+  workspace_id: string;
+  type: string;
+  message: string;
+  metadata?: Record<string, unknown> | null;
+  created_at: string | null;
+}
+
+// ── Domain Mappers ───────────────────────────────────────────────
+
+function mapApiClientToClient(row: ClientApiResponse): Client {
   return {
     id: row.id,
     name: row.name,
     email: row.email ?? "",
     phone: row.phone ?? "",
     createdAt: row.created_at,
-    // Pending tenant analytics: these fields don't exist yet in the DB schema.
     bookingsCount: 0,
     totalSpent: 0,
     lastVisit: null,
@@ -72,39 +70,58 @@ function mapApiClientToClient(row: ClientRow): Client {
   };
 }
 
-function mapApiBookingRowToBooking(row: BookingRow): Booking {
-  if (!row.date) {
-    throw new Error("Missing date field");
-  }
-
+function mapApiBookingToBooking(row: BookingApiResponse): Booking {
   const dateObj = new Date(row.date);
-  if (isNaN(dateObj.getTime())) {
-    throw new Error(`Invalid date: ${row.date}`);
+  let date = "";
+  let time = "";
+  if (!isNaN(dateObj.getTime())) {
+    date = dateObj.toISOString().split("T")[0];
+    const hours = String(dateObj.getHours()).padStart(2, "0");
+    const minutes = String(dateObj.getMinutes()).padStart(2, "0");
+    time = `${hours}:${minutes}`;
+  } else {
+    date = row.date;
+    time = "00:00";
   }
-
-  const date = dateObj.toISOString().split("T")[0]; // YYYY-MM-DD
-  const hours = String(dateObj.getHours()).padStart(2, "0");
-  const minutes = String(dateObj.getMinutes()).padStart(2, "0");
-  const time = `${hours}:${minutes}`; // HH:MM
 
   return {
     id: row.id,
     clientId: row.client_id,
-    clientName: row.clients?.name ?? "Unknown Client",
+    clientName: row.client_name ?? "Unknown Client",
     service: row.title || "Untitled",
     date,
     time,
     status: (row.status || "pending") as BookingStatus,
     notes: row.notes ?? "",
     createdAt: row.created_at,
-    aiAssisted: aiEvents.some((event) => {
-      const metadata = event.metadata as { bookingId?: string } | undefined;
-      return metadata?.bookingId === row.id;
-    }),
+    aiAssisted: false,
   };
 }
 
-function mapApiAIEventRowToAIEvent(row: AIEventRow): AIEvent {
+function mapApiPaymentToPayment(row: PaymentApiResponse): Payment {
+  let normalizedStatus: "paid" | "pending" | "failed" | "refunded" = "pending";
+  if (row.status === "completed" || row.status === "paid") {
+    normalizedStatus = "paid";
+  } else if (row.status === "failed") {
+    normalizedStatus = "failed";
+  } else if (row.status === "refunded") {
+    normalizedStatus = "refunded";
+  }
+
+  return {
+    id: row.id,
+    bookingId: row.booking_id ?? "",
+    clientId: "",
+    clientName: row.client_name ?? "Direct Payment",
+    amount: row.amount,
+    currency: row.currency || "MXN",
+    status: normalizedStatus,
+    method: row.method || "Card",
+    date: row.created_at ?? new Date().toISOString(),
+  };
+}
+
+function mapApiAIEventToAIEvent(row: AIEventApiResponse): AIEvent {
   const allowedTypes: AIEventType[] = [
     "booking.created",
     "booking.confirmed",
@@ -129,15 +146,15 @@ function mapApiAIEventRowToAIEvent(row: AIEventRow): AIEvent {
   };
 }
 
-// ── Clients ──────────────────────────────────────
+// ── Clients ──────────────────────────────────────────────────────
+
 export async function getClientsUncached(): Promise<Client[]> {
   try {
-    const workspaceId = await getActiveWorkspaceId();
-    const { data, errorMessage } = await fetchClientsByWorkspace(workspaceId);
-    if (errorMessage || data == null) {
+    const res = await apiFetch<ClientApiResponse[]>("/clients/");
+    if (!res.ok || !res.data) {
       return [];
     }
-    return data.map(mapApiClientToClient);
+    return res.data.map(mapApiClientToClient);
   } catch {
     return [];
   }
@@ -148,21 +165,15 @@ export async function getClientById(id: string): Promise<Client | undefined> {
   return allClients.find((c) => c.id === id);
 }
 
-// ── Bookings ─────────────────────────────────────
+// ── Bookings ─────────────────────────────────────────────────────
+
 export async function getBookingsUncached(): Promise<Booking[]> {
   try {
-    const workspaceId = await getActiveWorkspaceId();
-    const { data, errorMessage } = await fetchBookingsByWorkspace(workspaceId);
-    if (errorMessage || data == null) {
+    const res = await apiFetch<BookingApiResponse[]>("/bookings/");
+    if (!res.ok || !res.data) {
       return [];
     }
-    return data.flatMap((row) => {
-      try {
-        return [mapApiBookingRowToBooking(row)];
-      } catch {
-        return [];
-      }
-    });
+    return res.data.map(mapApiBookingToBooking);
   } catch {
     return [];
   }
@@ -189,32 +200,43 @@ export async function getRecentBookings(limit = 5): Promise<Booking[]> {
     .slice(0, limit);
 }
 
-// ── Payments ─────────────────────────────────────
-export function getPayments(): Payment[] {
-  return payments;
+// ── Payments ─────────────────────────────────────────────────────
+
+export async function getPaymentsUncached(): Promise<Payment[]> {
+  try {
+    const res = await apiFetch<PaymentApiResponse[]>("/payments/");
+    if (!res.ok || !res.data) {
+      return [];
+    }
+    return res.data.map(mapApiPaymentToPayment);
+  } catch {
+    return [];
+  }
 }
 
-export function getTotalRevenue(): number {
+export async function getTotalRevenue(): Promise<number> {
+  const payments = await getPayments();
   return payments
     .filter((p) => p.status === "paid")
     .reduce((sum, p) => sum + p.amount, 0);
 }
 
-export function getPendingRevenue(): number {
+export async function getPendingRevenue(): Promise<number> {
+  const payments = await getPayments();
   return payments
     .filter((p) => p.status === "pending")
     .reduce((sum, p) => sum + p.amount, 0);
 }
 
-// ── AI Events ────────────────────────────────────
+// ── AI Events ────────────────────────────────────────────────────
+
 export async function getAIEventsUncached(): Promise<AIEvent[]> {
   try {
-    const workspaceId = await getActiveWorkspaceId();
-    const { data, errorMessage } = await fetchAIEventsByWorkspace(workspaceId);
-    if (errorMessage || data == null) {
+    const res = await apiFetch<AIEventApiResponse[]>("/ai-events/");
+    if (!res.ok || !res.data) {
       return [];
     }
-    return data.map(mapApiAIEventRowToAIEvent);
+    return res.data.map(mapApiAIEventToAIEvent);
   } catch {
     return [];
   }
@@ -233,7 +255,8 @@ export async function getAIEventsByBookingId(bookingId: string): Promise<AIEvent
   });
 }
 
-// ── Dashboard Stats ──────────────────────────────
+// ── Dashboard Stats ──────────────────────────────────────────────
+
 export interface DashboardStats {
   totalClients: number;
   totalBookings: number;
@@ -245,25 +268,32 @@ export interface DashboardStats {
 }
 
 export async function getDashboardStats(): Promise<DashboardStats> {
-  const allBookings = await getBookings();
+  const [allBookings, upcomingBookings, allClients, totalRevenue, pendingRevenue] =
+    await Promise.all([
+      getBookings(),
+      getUpcomingBookings(),
+      getClients(),
+      getTotalRevenue(),
+      getPendingRevenue(),
+    ]);
+
   const total = allBookings.length;
   const completed = allBookings.filter((b) => b.status === "completed").length;
-  const upcomingBookings = await getUpcomingBookings();
-  const totalClients = (await getClients()).length;
 
   return {
-    totalClients,
+    totalClients: allClients.length,
     totalBookings: total,
     upcomingBookings: upcomingBookings.length,
-    totalRevenue: getTotalRevenue(),
-    pendingRevenue: getPendingRevenue(),
-    aiEventsToday: aiEvents.filter((e) => e.timestamp.startsWith("2026-03-22"))
-      .length,
+    totalRevenue,
+    pendingRevenue,
+    aiEventsToday: 0,
     completionRate: total > 0 ? Math.round((completed / total) * 100) : 0,
   };
 }
 
-// ── Request-scoped cache (dedupe within a single RSC render) ──
+// ── Request-scoped cache (dedupe within a single RSC render) ─────
+
 export const getBookings = cache(getBookingsUncached);
 export const getClients = cache(getClientsUncached);
+export const getPayments = cache(getPaymentsUncached);
 export const getAIEvents = cache(getAIEventsUncached);

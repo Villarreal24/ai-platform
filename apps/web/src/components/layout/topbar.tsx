@@ -1,6 +1,39 @@
 import { Bell } from "lucide-react";
+import { createClient } from "@/utils/supabase/server";
+import { UserMenu } from "@/components/layout/user-menu";
 
-export function TopBar() {
+export async function TopBar() {
+  let displayName = "Demo User";
+  let email = "demo@example.com";
+  let initials = "DU";
+
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (user) {
+      email = user.email ?? "user@example.com";
+      displayName =
+        (user.user_metadata?.full_name as string) || email;
+
+      if (user.user_metadata?.full_name) {
+        const parts = (user.user_metadata.full_name as string)
+          .trim()
+          .split(/\s+/);
+        initials =
+          parts.length > 1
+            ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+            : parts[0].slice(0, 2).toUpperCase();
+      } else {
+        initials = email.slice(0, 2).toUpperCase();
+      }
+    }
+  } catch {
+    // Keep defaults on failure
+  }
+
   return (
     <header className="flex h-16 items-center justify-between px-6 bg-surface-raised border-b border-surface-border sticky top-0 z-30">
       {/* Right side */}
@@ -17,10 +50,12 @@ export function TopBar() {
           <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-brand-400" />
         </div>
 
-        {/* Avatar */}
-        <div className="flex items-center justify-center w-9 h-9 rounded-full bg-brand-600 cursor-pointer">
-          <span className="text-sm font-semibold text-white">AV</span>
-        </div>
+        {/* Interactive User Menu */}
+        <UserMenu
+          displayName={displayName}
+          email={email}
+          initials={initials}
+        />
       </div>
     </header>
   );

@@ -9,10 +9,12 @@ const statusStyles: Record<string, { bg: string; color: string; label: string }>
   refunded: { bg: "bg-neutral-500/15", color: "text-neutral-400", label: "Refunded" },
 };
 
-export default function PaymentsPage() {
-  const payments = getPayments();
-  const totalRevenue = getTotalRevenue();
-  const pendingRevenue = getPendingRevenue();
+export default async function PaymentsPage() {
+  const [payments, totalRevenue, pendingRevenue] = await Promise.all([
+    getPayments(),
+    getTotalRevenue(),
+    getPendingRevenue(),
+  ]);
 
   return (
     <div>

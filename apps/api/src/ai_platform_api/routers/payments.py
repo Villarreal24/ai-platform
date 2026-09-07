@@ -22,23 +22,33 @@ async def list_payments(
     """List payment transactions for the authenticated tenant workspace."""
     result = (
         ctx.db.table("payments")
-        .select("id, workspace_id, booking_id, amount, status, created_at")
+        .select(
+            "id, workspace_id, booking_id, amount, status, currency, method, created_at, bookings(clients(name))"
+        )
         .eq("workspace_id", ctx.workspace_id)
         .order("created_at", desc=True)
         .execute()
     )
 
-    items = [
-        PaymentResponse(
-            id=str(row["id"]),
-            workspace_id=str(row["workspace_id"]),
-            booking_id=row.get("booking_id"),
-            amount=float(row.get("amount", 0.0)),
-            status=str(row.get("status", "pending")),
-            created_at=row.get("created_at"),
+    items: list[PaymentResponse] = []
+    for row in result.data or []:
+        booking = row.get("bookings")
+        client_info = booking.get("clients") if isinstance(booking, dict) else None
+        client_name = client_info.get("name") if isinstance(client_info, dict) else None
+
+        items.append(
+            PaymentResponse(
+                id=str(row["id"]),
+                workspace_id=str(row["workspace_id"]),
+                booking_id=str(row["booking_id"]) if row.get("booking_id") else None,
+                amount=float(row.get("amount", 0.0)),
+                status=str(row.get("status", "pending")),
+                currency=str(row.get("currency", "MXN")),
+                method=row.get("method") or "Card",
+                client_name=client_name,
+                created_at=row.get("created_at"),
+            )
         )
-        for row in result.data or []
-    ]
 
     return ApiResponse(
         data=items,
