@@ -70,7 +70,7 @@ Rules:
 
 - **Unit tests** for every new service in `src/ai_platform_api/services/`. Pattern: `tests/unit/<service>_test.py` next to source (or mirrored under `tests/`).
 - **Integration tests** for every new router. Spin up the FastAPI app via `httpx.AsyncClient(app=app)`; mock external dependencies at the boundary.
-- **Coverage threshold: 70%** for statements, branches, functions, and lines. Enforced via `pytest-cov` in CI.
+- **Coverage threshold: 90%** for statements, branches, functions, and lines. Enforced via `pytest-cov` in CI.
 - **Test behavior, not implementation.** A test that mocks `_calculate_total` and asserts `_calculate_total` was called is testing internals. Test the HTTP response shape and the observable side effects.
 
 ## Pillar 6 (Commit hygiene) — uv / workspace

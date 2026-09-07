@@ -22,4 +22,11 @@ describe('RelativeTime Component', () => {
 
     expect(screen.getByText(/ago|just now|2026/i)).toBeInTheDocument();
   });
+
+  it('renders UTC formatted string during server render', async () => {
+    const { renderToString } = await import('react-dom/server');
+    const testDate = '2026-03-22T10:00:00.000Z';
+    const html = renderToString(<RelativeTime timestamp={testDate} />);
+    expect(html).toContain('2026');
+  });
 });

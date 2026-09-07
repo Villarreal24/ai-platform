@@ -646,14 +646,31 @@ export interface components {
             booking_id?: string | null;
             /**
              * Amount
-             * @description Transaction amount in MXN
+             * @description Transaction amount
              */
             amount: number;
             /**
              * Status
-             * @description Payment status (completed, pending, failed)
+             * @description Payment status (completed, pending, failed, refunded)
              */
             status: string;
+            /**
+             * Currency
+             * @description Currency code (e.g. MXN, USD)
+             * @default MXN
+             */
+            currency: string;
+            /**
+             * Method
+             * @description Payment method (Card, Transfer, etc.)
+             * @default Card
+             */
+            method: string | null;
+            /**
+             * Client Name
+             * @description Joined client name if available
+             */
+            client_name?: string | null;
             /** Created At */
             created_at?: string | null;
         };
