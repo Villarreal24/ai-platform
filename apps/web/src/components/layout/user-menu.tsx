@@ -27,7 +27,8 @@ export function UserMenu({ displayName, email, initials }: UserMenuProps) {
       await supabase.auth.signOut();
       router.replace("/login");
       router.refresh();
-    } catch {
+    } catch (err) {
+      console.warn("[user-menu] Sign out failed:", err);
       router.replace("/login");
     }
   };
@@ -65,7 +66,7 @@ export function UserMenu({ displayName, email, initials }: UserMenuProps) {
           className="text-error-400 hover:text-error-300 focus:text-error-300"
         >
           <LogOut size={15} />
-          <span>Cerrar sesión</span>
+          <span>Sign out</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

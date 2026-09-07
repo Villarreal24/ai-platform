@@ -30,8 +30,8 @@ export async function TopBar() {
         initials = email.slice(0, 2).toUpperCase();
       }
     }
-  } catch {
-    // Keep defaults on failure
+  } catch (err) {
+    console.warn("[topbar] Failed to resolve user profile:", err);
   }
 
   return (
