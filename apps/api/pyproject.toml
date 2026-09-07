@@ -35,3 +35,7 @@ pythonpath = ["src", "."]
 [tool.coverage.run]
 source = ["src/ai_platform_api", "main.py"]
 omit = ["tests/*"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true

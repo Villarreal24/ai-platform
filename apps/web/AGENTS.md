@@ -60,7 +60,7 @@ Three client factories exist for a reason. Misusing them is a privilege escalati
 
 - **Unit tests** for every new file in `src/shared/services/`, `src/shared/utils/`, and any calculation/derivation logic. Pattern: `src/**/*.test.ts` next to source.
 - **E2E smoke tests** for new top-level routes under `src/app/**/page.tsx`. Pattern: `e2e/<route>.spec.ts`.
-- **Coverage threshold: 70%** for statements, branches, functions, and lines. Enforced in CI (see `apps/web/vitest.config.mts`).
+- **Coverage threshold: 90%** for statements, branches, functions, and lines. Enforced in CI (see `apps/web/vitest.config.mts`).
 - **Test behavior, not implementation.** Refactoring internals without changing behavior must not require touching tests.
 
 ## Pillar 3 (Resilience) — API response shape

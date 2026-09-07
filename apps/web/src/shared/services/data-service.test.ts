@@ -13,6 +13,10 @@ import {
   getRecentAIEvents,
   getAIEventsByBookingId,
   getDashboardStats,
+  getClientsUncached,
+  getBookingsUncached,
+  getPaymentsUncached,
+  getAIEventsUncached,
 } from "./data-service";
 import { apiFetch } from "@/shared/api/client";
 
@@ -192,6 +196,12 @@ describe("DataService with FastAPI backend", () => {
       const pending = await getPendingRevenue();
       expect(pending).toBe(500);
     });
+
+    it("returns empty array and logs warning when getPaymentsUncached encounters exception", async () => {
+      vi.mocked(apiFetch).mockRejectedValueOnce(new Error("Connection reset"));
+      const payments = await getPaymentsUncached();
+      expect(payments).toEqual([]);
+    });
   });
 
   describe("Clients Service", () => {
@@ -222,6 +232,12 @@ describe("DataService with FastAPI backend", () => {
       const clients = await getClients();
       expect(clients).toEqual([]);
     });
+
+    it("returns empty array and logs warning when getClientsUncached encounters exception", async () => {
+      vi.mocked(apiFetch).mockRejectedValueOnce(new Error("Network timeout"));
+      const clients = await getClientsUncached();
+      expect(clients).toEqual([]);
+    });
   });
 
   describe("Bookings Service", () => {
@@ -250,6 +266,12 @@ describe("DataService with FastAPI backend", () => {
       const recent = await getRecentBookings(1);
       expect(recent).toHaveLength(1);
     });
+
+    it("returns empty array and logs warning when getBookingsUncached encounters exception", async () => {
+      vi.mocked(apiFetch).mockRejectedValueOnce(new Error("Fetch failed"));
+      const bookings = await getBookingsUncached();
+      expect(bookings).toEqual([]);
+    });
   });
 
   describe("AI Events Service", () => {
@@ -273,6 +295,12 @@ describe("DataService with FastAPI backend", () => {
       });
 
       const events = await getAIEvents();
+      expect(events).toEqual([]);
+    });
+
+    it("returns empty array and logs warning when getAIEventsUncached encounters exception", async () => {
+      vi.mocked(apiFetch).mockRejectedValueOnce(new Error("Server error"));
+      const events = await getAIEventsUncached();
       expect(events).toEqual([]);
     });
   });

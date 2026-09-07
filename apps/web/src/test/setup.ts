@@ -13,6 +13,15 @@ process.env.SUPABASE_SERVICE_ROLE_KEY =
 // Mock server-only for tests running in jsdom/Node environment
 vi.mock('server-only', () => ({}));
 
+// Polyfills for Radix UI primitives in jsdom
+if (typeof window !== 'undefined') {
+  window.PointerEvent = class PointerEvent extends MouseEvent {} as unknown as typeof PointerEvent;
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.setPointerCapture = () => {};
+  Element.prototype.releasePointerCapture = () => {};
+  Element.prototype.scrollIntoView = () => {};
+}
+
 afterEach(() => {
   cleanup();
 });

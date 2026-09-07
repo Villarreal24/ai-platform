@@ -146,3 +146,20 @@ async def test_get_current_user_valid_es256_token():
     assert user.email == "es256@example.com"
     assert user.user_metadata.get("full_name") == "Tenant Owner"
     mock_jwks_client.get_signing_key_from_jwt.assert_called_once_with(token)
+
+
+@pytest.mark.asyncio
+async def test_get_current_user_malformed_token_header():
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="not-a-valid-jwt-token")
+    with pytest.raises(HTTPException) as exc_info:
+        await get_current_user(credentials)
+
+    assert exc_info.value.status_code == status.HTTP_401_UNAUTHORIZED
+    assert "malformed token header" in str(exc_info.value.detail).lower()
+
+
+def test_get_jwks_client_configuration():
+    from ai_platform_api.security.jwt import get_jwks_client
+    get_jwks_client.cache_clear()
+    client = get_jwks_client()
+    assert "/auth/v1/.well-known/jwks.json" in client.uri

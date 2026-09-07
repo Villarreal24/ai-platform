@@ -30,12 +30,20 @@ describe('formatters utility', () => {
       const formatted = formatDate('2026-03-22T10:00:00.000Z');
       expect(formatted).toBe('Mar 22, 2026');
     });
+
+    it('returns fallback dash for unparseable date strings', () => {
+      expect(formatDate('not-a-valid-date')).toBe('—');
+    });
   });
 
   describe('formatDateTimeUtc', () => {
     it('returns fallback dash for empty/undefined inputs', () => {
       expect(formatDateTimeUtc(undefined)).toBe('—');
       expect(formatDateTimeUtc('')).toBe('—');
+    });
+
+    it('returns fallback dash for unparseable timestamp strings', () => {
+      expect(formatDateTimeUtc('not-a-valid-timestamp')).toBe('—');
     });
 
     it('formats UTC ISO timestamp with date and time', () => {
@@ -50,6 +58,7 @@ describe('formatters utility', () => {
       expect(formatTime(undefined)).toBe('N/A');
       expect(formatTime('')).toBe('N/A');
       expect(formatTime('invalid')).toBe('N/A');
+      expect(formatTime('aa:bb')).toBe('N/A');
     });
 
     it('formats 24-hour time to 12-hour AM/PM format', () => {
