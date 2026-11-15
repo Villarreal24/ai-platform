@@ -43,6 +43,8 @@ DECLARE
   v_idem_b public.bookings;
   v_booking_direct_id UUID;
   v_count INTEGER;
+  v_failed BOOLEAN;
+  v_err_detail TEXT;
   v_updated_at_1 TIMESTAMPTZ;
   v_updated_at_2 TIMESTAMPTZ;
 BEGIN
@@ -233,17 +235,29 @@ BEGIN
   END;
 
   -- Inactive or retired services cannot be booked
+  v_failed := false;
+  v_err_detail := '';
   BEGIN
     PERFORM * FROM public.create_booking_from_service(v_ws_a, v_client_a, v_svc_inactive, NULL, now(), 'pending', NULL);
-    RAISE EXCEPTION 'Expected failure booking inactive service';
-  EXCEPTION WHEN OTHERS THEN NULL;
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    GET STACKED DIAGNOSTICS v_err_detail = PG_EXCEPTION_DETAIL;
+    v_failed := (v_err_detail = 'service_unavailable');
   END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'Expected P0001 (service_unavailable) booking inactive service, got detail: %', v_err_detail;
+  END IF;
 
+  v_failed := false;
+  v_err_detail := '';
   BEGIN
     PERFORM * FROM public.create_booking_from_service(v_ws_a, v_client_a, v_svc_retired, NULL, now(), 'pending', NULL);
-    RAISE EXCEPTION 'Expected failure booking retired service';
-  EXCEPTION WHEN OTHERS THEN NULL;
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    GET STACKED DIAGNOSTICS v_err_detail = PG_EXCEPTION_DETAIL;
+    v_failed := (v_err_detail = 'service_unavailable');
   END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'Expected P0001 (service_unavailable) booking retired service, got detail: %', v_err_detail;
+  END IF;
 
   BEGIN
     INSERT INTO public.bookings (workspace_id, client_id, service_id, title, date, service_price_snapshot)
@@ -275,11 +289,15 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 
+  v_failed := false;
   BEGIN
     PERFORM * FROM public.create_booking_from_service(v_ws_a, v_client_a, v_svc_paid, NULL, now(), 'pending', NULL);
-    RAISE EXCEPTION 'Expected cross-tenant RPC call failure';
-  EXCEPTION WHEN OTHERS THEN NULL;
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_failed := true;
   END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'Expected cross-tenant RLS insufficient_privilege (42501) on RPC call';
+  END IF;
 
   INSERT INTO public.services (workspace_id, name, price, currency, duration_minutes)
   VALUES (v_ws_b, 'Wash & Style', 50.00, 'USD', 30)
