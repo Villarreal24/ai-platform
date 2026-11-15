@@ -136,6 +136,7 @@ def update_service(
             .update(updates)
             .eq("id", service_id)
             .eq("workspace_id", ctx.workspace_id)
+            .is_("deleted_at", "null")
             .execute()
         )
     except Exception as exc:
@@ -147,9 +148,9 @@ def update_service(
         raise
 
     if not res.data:
-        raise NotFoundException(
-            code="service_not_found",
-            message=f"Service {service_id} not found",
+        raise ConflictException(
+            code="service_retired",
+            message="Cannot edit a retired service; reactivate it first",
         )
     return row_to_service_response(res.data[0])
 

@@ -382,3 +382,56 @@ async def test_retire_and_reactivate_are_idempotent_and_empty_patch_fails():
         assert r_empty.status_code == 422
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_patch_rejects_explicit_null_for_required_columns_and_allows_clearing_description():
+    ctx, _db, mock_query = _make_tenant_ctx(role="owner")
+    mock_query.execute.side_effect = [
+        MagicMock(data=[_sample_service_row()]),
+        MagicMock(data=[_sample_service_row(description=None)]),
+    ]
+
+    app.dependency_overrides[get_tenant_context] = lambda: ctx
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as ac:
+            for field in ("name", "price", "currency", "duration_minutes", "is_active"):
+                null_res = await ac.patch(
+                    f"/services/{SERVICE_UUID_1}", json={field: None}
+                )
+                assert null_res.status_code == 422, field
+                assert null_res.json()["error"]["code"] == "validation_error"
+
+            clear_desc_res = await ac.patch(
+                f"/services/{SERVICE_UUID_1}", json={"description": None}
+            )
+
+        assert clear_desc_res.status_code == 200
+        assert clear_desc_res.json()["data"]["description"] is None
+        assert mock_query.update.call_args.args[0] == {"description": None}
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_update_service_handles_concurrent_retirement_race():
+    ctx, _db, mock_query = _make_tenant_ctx(role="owner")
+    mock_query.execute.side_effect = [
+        MagicMock(data=[_sample_service_row()]),
+        MagicMock(data=[]),
+    ]
+
+    app.dependency_overrides[get_tenant_context] = lambda: ctx
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as ac:
+            res = await ac.patch(f"/services/{SERVICE_UUID_1}", json={"price": 275})
+
+        assert res.status_code == 409
+        assert res.json()["error"]["code"] == "service_retired"
+        mock_query.is_.assert_called_with("deleted_at", "null")
+    finally:
+        app.dependency_overrides.clear()

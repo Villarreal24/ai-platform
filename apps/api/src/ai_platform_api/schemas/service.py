@@ -197,9 +197,18 @@ class ServiceUpdate(BaseModel):
         return _validate_non_bool_int(value) if value is not None else None
 
     @model_validator(mode="after")
-    def _require_at_least_one_field(self) -> ServiceUpdate:
+    def _validate_patch_payload(self) -> ServiceUpdate:
         if not self.model_fields_set:
             raise ValueError("At least one service field must be provided")
+        for field_name in (
+            "name",
+            "price",
+            "currency",
+            "duration_minutes",
+            "is_active",
+        ):
+            if field_name in self.model_fields_set and getattr(self, field_name) is None:
+                raise ValueError(f"{field_name} cannot be null")
         return self
 
 

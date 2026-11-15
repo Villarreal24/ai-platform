@@ -270,4 +270,49 @@ describe("ServiceCatalogClient", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Forbidden");
     });
   });
+
+  it("rejects blank or over-precise price while allowing explicit 0", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          data: {
+            ...activeService,
+            id: "66666666-6666-4666-8666-666666666666",
+            name: "Free Consult",
+            price: 0,
+          },
+        }),
+        { status: 201 },
+      ),
+    );
+
+    render(
+      <ServiceCatalogClient
+        initialServices={[]}
+        defaultCurrency="MXN"
+        userRole="owner"
+        workspaceErrorCode={null}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Add Service/i }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Free Consult" } });
+
+    fireEvent.change(screen.getByLabelText("Price"), { target: { value: "" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Create Service" }).closest("form")!);
+    expect(screen.getByRole("alert")).toHaveTextContent("Price is required.");
+    expect(fetch).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Price"), { target: { value: "12.345" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Create Service" }).closest("form")!);
+    expect(screen.getByRole("alert")).toHaveTextContent("at most 2 decimal places");
+    expect(fetch).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Price"), { target: { value: "0.00" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Create Service" }).closest("form")!);
+    await waitFor(() => {
+      expect(screen.getByText("Free Consult")).toBeInTheDocument();
+    });
+  });
 });

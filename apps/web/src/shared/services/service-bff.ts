@@ -48,21 +48,53 @@ export function invalidServiceIdResponse(): Response {
   return Response.json(body, { status: 422 });
 }
 
+async function runUpstreamRequest<T>(
+  operation: () => Promise<ApiResponse<T>>,
+): Promise<
+  { ok: true; payload: ApiResponse<T> } | { ok: false; response: Response }
+> {
+  try {
+    const payload = await operation();
+    if (!payload.ok || !payload.data) {
+      return {
+        ok: false,
+        response: Response.json(
+          { ok: false, error: payload.error } satisfies ApiResponse<never>,
+          { status: statusFromErrorCode(payload.error?.code) },
+        ),
+      };
+    }
+    return { ok: true, payload };
+  } catch (err) {
+    console.warn("[services-bff] Upstream service API request failed", err);
+    return {
+      ok: false,
+      response: Response.json(
+        {
+          ok: false,
+          error: {
+            code: "upstream_unavailable",
+            message: "Service catalog API unavailable",
+          },
+        } satisfies ApiResponse<never>,
+        { status: 502 },
+      ),
+    };
+  }
+}
+
 export async function forwardServiceList(
   includeRetired: boolean,
 ): Promise<Response> {
   const path = includeRetired ? "/services/?include_retired=true" : "/services/";
-  const res = await apiFetch<ServiceDto[]>(path);
-  if (!res.ok || !res.data) {
-    return Response.json(
-      { ok: false, error: res.error } satisfies ApiResponse<never>,
-      { status: statusFromErrorCode(res.error?.code) },
-    );
+  const result = await runUpstreamRequest(() => apiFetch<ServiceDto[]>(path));
+  if (!result.ok) {
+    return result.response;
   }
   return Response.json({
     ok: true,
-    data: res.data.map(mapApiServiceToService),
-    meta: res.meta,
+    data: result.payload.data!.map(mapApiServiceToService),
+    meta: result.payload.meta,
   } satisfies ApiResponse<Service[]>);
 }
 
@@ -72,20 +104,19 @@ export async function forwardServiceMutation(
   payload?: unknown,
   successStatus = 200,
 ): Promise<Response> {
-  const res = await apiFetch<ServiceDto>(path, {
-    method,
-    body: payload !== undefined ? JSON.stringify(payload) : undefined,
-  });
-  if (!res.ok || !res.data) {
-    return Response.json(
-      { ok: false, error: res.error } satisfies ApiResponse<never>,
-      { status: statusFromErrorCode(res.error?.code) },
-    );
+  const result = await runUpstreamRequest(() =>
+    apiFetch<ServiceDto>(path, {
+      method,
+      body: payload !== undefined ? JSON.stringify(payload) : undefined,
+    }),
+  );
+  if (!result.ok) {
+    return result.response;
   }
   return Response.json(
     {
       ok: true,
-      data: mapApiServiceToService(res.data),
+      data: mapApiServiceToService(result.payload.data!),
     } satisfies ApiResponse<Service>,
     { status: successStatus },
   );

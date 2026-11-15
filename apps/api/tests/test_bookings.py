@@ -244,10 +244,47 @@ async def test_create_booking_rejects_retired_or_cross_business_service(tenant_f
 async def test_bookings_preserve_snapshot_after_catalog_price_edit_and_retire(
     tenant_fixture,
 ):
-    ctx, mock_query = tenant_fixture
-    mock_query.limit.return_value = mock_query
+    ctx, _mock_query = tenant_fixture
     service_id = "11111111-1111-4111-8111-111111111111"
-    mock_query.execute.return_value = MagicMock(
+
+    services_query = MagicMock()
+    bookings_query = MagicMock()
+    for query in (services_query, bookings_query):
+        query.select.return_value = query
+        query.insert.return_value = query
+        query.update.return_value = query
+        query.delete.return_value = query
+        query.eq.return_value = query
+        query.is_.return_value = query
+        query.order.return_value = query
+        query.limit.return_value = query
+
+    initial_service_row = {
+        "id": service_id,
+        "workspace_id": "ws-test-1",
+        "name": "Corte Clasico",
+        "description": None,
+        "price": 250.0,
+        "currency": "MXN",
+        "duration_minutes": 30,
+        "is_active": True,
+        "deleted_at": None,
+        "created_at": "2026-11-15T10:00:00Z",
+        "updated_at": "2026-11-15T10:00:00Z",
+    }
+    edited_service_row = {**initial_service_row, "name": "Corte Premium", "price": 999.0}
+    retired_service_row = {
+        **edited_service_row,
+        "is_active": False,
+        "deleted_at": "2026-11-15T11:30:00Z",
+    }
+    services_query.execute.side_effect = [
+        MagicMock(data=[initial_service_row]),
+        MagicMock(data=[edited_service_row]),
+        MagicMock(data=[edited_service_row]),
+        MagicMock(data=[retired_service_row]),
+    ]
+    bookings_query.execute.return_value = MagicMock(
         data=[
             {
                 "id": "b-hist-1",
@@ -267,19 +304,34 @@ async def test_bookings_preserve_snapshot_after_catalog_price_edit_and_retire(
             }
         ]
     )
+    ctx.db.table.side_effect = (
+        lambda name: services_query if name == "services" else bookings_query
+    )
 
     app.dependency_overrides[get_tenant_context] = lambda: ctx
     try:
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as ac:
+            edit_res = await ac.patch(
+                f"/services/{service_id}",
+                json={"name": "Corte Premium", "price": 999.0},
+            )
+            retire_res = await ac.post(f"/services/{service_id}/retire")
             res = await ac.get("/bookings/")
+
+        assert edit_res.status_code == 200
+        assert retire_res.status_code == 200
+        assert retire_res.json()["data"]["deleted_at"] is not None
+        bookings_query.update.assert_not_called()
+        bookings_query.delete.assert_not_called()
 
         assert res.status_code == 200
         booking = res.json()["data"][0]
-        assert booking["service_price_snapshot"] == 250.0
-        assert booking["service_duration_minutes_snapshot"] == 30
         assert booking["service_name_snapshot"] == "Corte Clasico"
+        assert booking["service_price_snapshot"] == 250.0
+        assert booking["service_currency_snapshot"] == "MXN"
+        assert booking["service_duration_minutes_snapshot"] == 30
     finally:
         app.dependency_overrides.clear()
 

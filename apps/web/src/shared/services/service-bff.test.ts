@@ -97,4 +97,29 @@ describe("service-bff helpers", () => {
     expect(okMut.status).toBe(200);
     expect((await okMut.json()).data.price).toBe(300);
   });
+
+  it("logs warning and returns 502 upstream_unavailable when apiFetch throws", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.mocked(apiFetch)
+      .mockRejectedValueOnce(new Error("ECONNREFUSED"))
+      .mockRejectedValueOnce(new SyntaxError("Unexpected token <"));
+
+    const listRes = await forwardServiceList(false);
+    expect(listRes.status).toBe(502);
+    expect(await listRes.json()).toMatchObject({
+      ok: false,
+      error: { code: "upstream_unavailable" },
+    });
+
+    const mutRes = await forwardServiceMutation("/services/", "POST", {
+      name: "Cut",
+    });
+    expect(mutRes.status).toBe(502);
+    expect(await mutRes.json()).toMatchObject({
+      ok: false,
+      error: { code: "upstream_unavailable" },
+    });
+    expect(warnSpy).toHaveBeenCalledTimes(2);
+    warnSpy.mockRestore();
+  });
 });

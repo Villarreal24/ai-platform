@@ -40,7 +40,7 @@ function getStatusStyle(status: string | undefined): StatusChip {
   return { ...fallbackStatusStyle, label: labelForStatus(status) };
 }
 
-export default async function BookingsPage() {
+export default async function BookingsPage(): Promise<React.ReactElement> {
   const bookings = await getBookings();
 
   return (
