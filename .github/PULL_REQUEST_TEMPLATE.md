@@ -4,11 +4,11 @@
 
 -
 
-## Linked Issue
+## Linked Issue / Ticket
 
-<!-- Required: Closes #N, Fixes #N, or Resolves #N (case insensitive) -->
+<!-- Optional for solo workflow: Closes #N, Fixes #N, Resolves #N, or external Notion ticket link -->
 
-Closes #
+N/A (or link Notion ticket)
 
 ## Type of Change
 
@@ -63,7 +63,7 @@ Closes #
 
 ## Contributor Checklist
 
-- [ ] Linked an approved issue (or noted why this is an exception)
+- [ ] Linked an issue or external ticket (optional)
 - [ ] Added exactly one `type:*` label after opening the PR
 - [ ] Conventional commit format
 - [ ] No `Co-Authored-By` trailers
