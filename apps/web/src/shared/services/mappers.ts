@@ -6,12 +6,14 @@ import type {
   AIEvent,
   AIEventType,
   BookingStatus,
+  WorkspaceSettings,
 } from "@/shared/types";
 
 export type BookingDto = components["schemas"]["BookingResponse"];
 export type ClientDto = components["schemas"]["ClientResponse"];
 export type PaymentDto = components["schemas"]["PaymentResponse"];
 export type AIEventDto = components["schemas"]["AIEventResponse"];
+export type WorkspaceDto = components["schemas"]["WorkspaceResponse"];
 
 export function mapApiClientToClient(row: ClientDto): Client {
   return {
@@ -100,5 +102,22 @@ export function mapApiAIEventToAIEvent(row: AIEventDto): AIEvent {
     message: row.message ?? "AI event",
     timestamp: row.created_at ?? new Date().toISOString(),
     metadata: (row.metadata as Record<string, unknown> | undefined) ?? undefined,
+  };
+}
+
+export function mapApiWorkspaceToSettings(row: WorkspaceDto): WorkspaceSettings {
+  return {
+    id: row.id,
+    slug: row.slug ?? null,
+    name: row.name,
+    plan: row.plan,
+    role: row.role,
+    isActive: row.is_active,
+    timezone: row.timezone,
+    currency: row.currency,
+    locale: row.locale,
+    aiInteractionsUsed: row.ai_interactions_used,
+    aiInteractionsLimit: row.ai_interactions_limit,
+    suspendedReason: row.suspended_reason ?? null,
   };
 }

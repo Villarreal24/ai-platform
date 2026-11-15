@@ -1,4 +1,5 @@
-import { Settings as SettingsIcon, Globe, Bell, Shield, Palette } from "lucide-react";
+import { Globe, Bell, Shield, Palette } from "lucide-react";
+import { getWorkspaceSettings } from "@/shared/services/data-service";
 
 function SettingSection({
   title,
@@ -36,7 +37,9 @@ function SettingRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-export default function SettingsPage() {
+export default async function SettingsPage(): Promise<React.ReactElement> {
+  const { workspace, errorCode } = await getWorkspaceSettings();
+
   return (
     <div>
       <div className="mb-6">
@@ -44,20 +47,66 @@ export default function SettingsPage() {
           Settings
         </p>
         <p className="text-sm text-text-secondary mt-1">
-          Platform configuration and preferences
+          Business configuration and pilot access status
         </p>
       </div>
+
+      {errorCode && (
+        <div className="mb-4 rounded-2xl border border-warning/30 bg-warning/10 p-4 text-sm text-text-primary">
+          {errorCode === "workspace_inactive"
+            ? "This business workspace is currently suspended. Contact platform support to reactivate access."
+            : errorCode === "workspace_not_provisioned"
+              ? "Your account is not linked to an invited pilot business yet."
+              : `Unable to load live workspace configuration (${errorCode}).`}
+        </div>
+      )}
 
       <div className="flex flex-col gap-4">
         <SettingSection
           title="General"
-          description="Basic platform settings"
+          description="Provisioned business settings"
           icon={Globe}
         >
-          <SettingRow label="Platform Name" value="NexusAI" />
-          <SettingRow label="Timezone" value="America/Mexico_City (CST)" />
-          <SettingRow label="Currency" value="MXN — Mexican Peso" />
-          <SettingRow label="Language" value="Spanish (Mexico)" />
+          <SettingRow
+            label="Business Name"
+            value={workspace?.name ?? "Unassigned"}
+          />
+          <SettingRow label="Business Slug" value={workspace?.slug ?? "—"} />
+          <SettingRow
+            label="Timezone"
+            value={workspace?.timezone ?? "America/Mexico_City"}
+          />
+          <SettingRow label="Currency" value={workspace?.currency ?? "MXN"} />
+          <SettingRow label="Locale" value={workspace?.locale ?? "es-MX"} />
+        </SettingSection>
+
+        <SettingSection
+          title="Subscription & Access"
+          description="Pilot activation and monthly interaction quota"
+          icon={Shield}
+        >
+          <SettingRow
+            label="Status"
+            value={
+              workspace
+                ? workspace.isActive
+                  ? "Active"
+                  : "Suspended"
+                : errorCode === "workspace_inactive"
+                  ? "Suspended"
+                  : "Pending"
+            }
+          />
+          <SettingRow label="Role" value={workspace?.role ?? "—"} />
+          <SettingRow label="Plan" value={workspace?.plan ?? "starter"} />
+          <SettingRow
+            label="AI Interactions"
+            value={
+              workspace
+                ? `${workspace.aiInteractionsUsed} / ${workspace.aiInteractionsLimit}`
+                : "0 / 400"
+            }
+          />
         </SettingSection>
 
         <SettingSection
@@ -68,18 +117,6 @@ export default function SettingsPage() {
           <SettingRow label="Email Notifications" value="Enabled" />
           <SettingRow label="WhatsApp Alerts" value="Enabled" />
           <SettingRow label="Booking Reminders" value="24h + 1h before" />
-          <SettingRow label="AI Event Digest" value="Daily at 8:00 AM" />
-        </SettingSection>
-
-        <SettingSection
-          title="Security"
-          description="Authentication and access control"
-          icon={Shield}
-        >
-          <SettingRow label="Two-Factor Auth" value="Enabled" />
-          <SettingRow label="Session Timeout" value="30 minutes" />
-          <SettingRow label="API Keys" value="2 active" />
-          <SettingRow label="Webhook Secret" value="Configured" />
         </SettingSection>
 
         <SettingSection
@@ -87,8 +124,7 @@ export default function SettingsPage() {
           description="Visual preferences"
           icon={Palette}
         >
-          <SettingRow label="Theme" value="Dark (Forced)" />
-          <SettingRow label="Sidebar" value="Expanded" />
+          <SettingRow label="Theme" value="Dark" />
           <SettingRow label="Display Font" value="Space Grotesk" />
         </SettingSection>
       </div>

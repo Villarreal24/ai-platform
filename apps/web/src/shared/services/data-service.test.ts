@@ -13,6 +13,8 @@ import {
   getRecentAIEvents,
   getAIEventsByBookingId,
   getDashboardStats,
+  getWorkspaceSettings,
+  getWorkspaceSettingsUncached,
   getClientsUncached,
   getBookingsUncached,
   getPaymentsUncached,
@@ -165,6 +167,25 @@ describe("DataService with FastAPI backend", () => {
               created_at: "2026-03-22T11:00:00.000Z",
             },
           ],
+        };
+      }
+      if (path === "/workspaces/me") {
+        return {
+          ok: true,
+          data: {
+            id: "ws-1",
+            slug: "barberia-piloto",
+            name: "Barberia Piloto",
+            plan: "starter",
+            role: "owner",
+            is_active: true,
+            timezone: "America/Mexico_City",
+            currency: "MXN",
+            locale: "es-MX",
+            ai_interactions_used: 12,
+            ai_interactions_limit: 400,
+            suspended_reason: null,
+          },
         };
       }
       return { ok: false, error: { code: "NOT_FOUND", message: "Not found" } };
@@ -327,6 +348,43 @@ describe("DataService with FastAPI backend", () => {
       expect(stats.completionRate).toBe(50);
       expect(stats.totalRevenue).toBe(1500);
       expect(stats.pendingRevenue).toBe(500);
+    });
+  });
+
+  describe("Workspace Settings Service", () => {
+    it("fetches and maps /workspaces/me settings", async () => {
+      const result = await getWorkspaceSettings();
+      expect(result.errorCode).toBeNull();
+      expect(result.workspace).toMatchObject({
+        id: "ws-1",
+        slug: "barberia-piloto",
+        name: "Barberia Piloto",
+        timezone: "America/Mexico_City",
+        currency: "MXN",
+        locale: "es-MX",
+        isActive: true,
+      });
+    });
+
+    it("surfaces workspace_not_provisioned error code cleanly", async () => {
+      vi.mocked(apiFetch).mockResolvedValueOnce({
+        ok: false,
+        error: {
+          code: "workspace_not_provisioned",
+          message: "Access requires a workspace invitation",
+        },
+      });
+
+      const result = await getWorkspaceSettingsUncached();
+      expect(result.workspace).toBeNull();
+      expect(result.errorCode).toBe("workspace_not_provisioned");
+    });
+
+    it("handles network exceptions gracefully", async () => {
+      vi.mocked(apiFetch).mockRejectedValueOnce(new Error("Offline"));
+      const result = await getWorkspaceSettingsUncached();
+      expect(result.workspace).toBeNull();
+      expect(result.errorCode).toBe("NETWORK_ERROR");
     });
   });
 });
