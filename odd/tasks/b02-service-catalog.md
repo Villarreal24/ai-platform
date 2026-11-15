@@ -1,5 +1,5 @@
 # ODD Tracker: B02 — Manage the Service Catalog
-Notion: https://app.notion.com/p/41105bf5ae9a81778197d7bda4656c85 | Branch: `B02-service-catalog`
+Notion: https://app.notion.com/p/41105bf5ae9a81778197d7bda4656c85 | Branch: `feat/b02-service-catalog`
 Status: Complete | Risk: items 1, 2, 3 (DB migration + RLS, owner/admin RBAC + cross-tenant isolation, shared bookings contract)
 
 ## Specs

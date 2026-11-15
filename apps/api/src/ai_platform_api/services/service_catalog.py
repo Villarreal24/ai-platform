@@ -1,5 +1,6 @@
 """Domain service for per-business service catalog CRUD and soft-retirement."""
 
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
@@ -10,6 +11,8 @@ from ai_platform_api.schemas.service import (
     ServiceUpdate,
 )
 from ai_platform_api.security.dependencies import TenantContext
+
+logger = logging.getLogger(__name__)
 
 SERVICE_SELECT_COLUMNS = (
     "id, workspace_id, name, description, price, currency, "
@@ -46,6 +49,10 @@ def _get_workspace_default_currency(ctx: TenantContext) -> str:
         currency = res.data[0].get("currency")
         if isinstance(currency, str) and len(currency.strip()) == 3:
             return currency.strip().upper()
+    logger.warning(
+        "Workspace %s missing valid default currency; falling back to MXN",
+        ctx.workspace_id,
+    )
     return "MXN"
 
 

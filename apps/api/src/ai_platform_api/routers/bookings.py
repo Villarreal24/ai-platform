@@ -52,7 +52,7 @@ def _row_to_booking_response(
     response_model=ApiResponse[list[BookingResponse]],
     summary="List workspace bookings",
 )
-async def list_bookings(
+def list_bookings(
     ctx: Annotated[TenantContext, Depends(get_tenant_context)],
 ) -> ApiResponse[list[BookingResponse]]:
     """List bookings for the authenticated tenant workspace."""
@@ -82,7 +82,7 @@ async def list_bookings(
     status_code=status.HTTP_201_CREATED,
     summary="Create a new booking",
 )
-async def create_booking(
+def create_booking(
     payload: BookingCreate,
     ctx: Annotated[TenantContext, Depends(get_tenant_context)],
 ) -> ApiResponse[BookingResponse]:

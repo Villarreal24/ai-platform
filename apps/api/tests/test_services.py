@@ -311,7 +311,7 @@ async def test_cannot_edit_retired_service_until_reactivated():
 
 
 @pytest.mark.asyncio
-async def test_duplicate_name_conflicts_on_create_update_and_reactivate():
+async def test_duplicate_name_conflicts_on_create_update_and_reactivate(caplog):
     ctx, _db, mock_query = _make_tenant_ctx(role="owner")
     conflict_exc = Exception("duplicate key value violates unique constraint 23505")
     mock_query.execute.side_effect = [
@@ -346,6 +346,7 @@ async def test_duplicate_name_conflicts_on_create_update_and_reactivate():
 
         assert r_create.status_code == 409
         assert r_create.json()["error"]["code"] == "service_name_conflict"
+        assert "falling back to MXN" in caplog.text
         assert r_update.status_code == 409
         assert r_update.json()["error"]["code"] == "service_name_conflict"
         assert r_reactivate.status_code == 409

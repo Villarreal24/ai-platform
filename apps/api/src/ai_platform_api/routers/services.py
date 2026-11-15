@@ -33,7 +33,7 @@ router = APIRouter(prefix="/services", tags=["services"])
     summary="List workspace services",
     description="List catalog services for the authenticated tenant workspace.",
 )
-async def list_workspace_services(
+def list_workspace_services(
     ctx: Annotated[TenantContext, Depends(get_tenant_context)],
     include_retired: Annotated[
         bool,
@@ -60,7 +60,7 @@ async def list_workspace_services(
     summary="Create a catalog service",
     description="Create a service with name, price/currency, positive duration, and active status.",
 )
-async def create_workspace_service(
+def create_workspace_service(
     payload: ServiceCreate,
     ctx: Annotated[TenantContext, Depends(require_workspace_owner_or_admin)],
 ) -> ApiResponse[ServiceResponse]:
@@ -82,7 +82,7 @@ async def create_workspace_service(
     summary="Update a catalog service",
     description="Edit a non-retired service in the current workspace without altering existing booking snapshots.",
 )
-async def update_workspace_service(
+def update_workspace_service(
     service_id: UUID,
     payload: ServiceUpdate,
     ctx: Annotated[TenantContext, Depends(require_workspace_owner_or_admin)],
@@ -103,7 +103,7 @@ async def update_workspace_service(
     summary="Soft-retire a catalog service",
     description="Retire a service by setting is_active=false and deleted_at without deleting appointment history.",
 )
-async def retire_workspace_service(
+def retire_workspace_service(
     service_id: UUID,
     ctx: Annotated[TenantContext, Depends(require_workspace_owner_or_admin)],
 ) -> ApiResponse[ServiceResponse]:
@@ -124,7 +124,7 @@ async def retire_workspace_service(
     summary="Reactivate a soft-retired service",
     description="Restore a soft-retired service by clearing deleted_at and setting is_active=true.",
 )
-async def reactivate_workspace_service(
+def reactivate_workspace_service(
     service_id: UUID,
     ctx: Annotated[TenantContext, Depends(require_workspace_owner_or_admin)],
 ) -> ApiResponse[ServiceResponse]:
