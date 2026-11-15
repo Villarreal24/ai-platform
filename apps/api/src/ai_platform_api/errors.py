@@ -3,6 +3,7 @@
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -37,11 +38,31 @@ class UnauthorizedException(AppException):
 
 
 class ForbiddenException(AppException):
-    def __init__(self, message: str = "Forbidden", details: Any = None) -> None:
+    def __init__(
+        self,
+        message: str = "Forbidden",
+        details: Any = None,
+        code: str = "forbidden",
+    ) -> None:
         super().__init__(
-            code="forbidden",
+            code=code,
             message=message,
             status_code=status.HTTP_403_FORBIDDEN,
+            details=details,
+        )
+
+
+class ConflictException(AppException):
+    def __init__(
+        self,
+        message: str = "Conflict",
+        details: Any = None,
+        code: str = "conflict",
+    ) -> None:
+        super().__init__(
+            code=code,
+            message=message,
+            status_code=status.HTTP_409_CONFLICT,
             details=details,
         )
 
@@ -133,10 +154,10 @@ def register_error_handlers(app: FastAPI) -> None:
         payload = ErrorPayload(
             code="validation_error",
             message="Request validation failed",
-            details=exc.errors(),
+            details=jsonable_encoder(exc.errors()),
         )
         return JSONResponse(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             content={
                 "ok": False,
                 "data": None,
