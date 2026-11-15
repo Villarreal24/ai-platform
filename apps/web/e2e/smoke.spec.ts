@@ -12,5 +12,6 @@ test.describe('Platform Smoke & Navigation Suite', () => {
     const nav = page.locator('nav');
     await expect(nav).toBeVisible();
     await expect(page.getByText('NexusAI', { exact: false }).first()).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Services' })).toBeVisible();
   });
 });

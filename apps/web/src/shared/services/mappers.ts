@@ -6,6 +6,7 @@ import type {
   AIEvent,
   AIEventType,
   BookingStatus,
+  Service,
   WorkspaceSettings,
 } from "@/shared/types";
 
@@ -13,6 +14,7 @@ export type BookingDto = components["schemas"]["BookingResponse"];
 export type ClientDto = components["schemas"]["ClientResponse"];
 export type PaymentDto = components["schemas"]["PaymentResponse"];
 export type AIEventDto = components["schemas"]["AIEventResponse"];
+export type ServiceDto = components["schemas"]["ServiceResponse"];
 export type WorkspaceDto = components["schemas"]["WorkspaceResponse"];
 
 export function mapApiClientToClient(row: ClientDto): Client {
@@ -47,7 +49,11 @@ export function mapApiBookingToBooking(row: BookingDto): Booking {
     id: row.id,
     clientId: row.client_id,
     clientName: row.client_name ?? "Unknown Client",
-    service: row.title || "Untitled",
+    serviceId: row.service_id ?? null,
+    service: row.service_name_snapshot || row.title || "Untitled",
+    servicePriceSnapshot: row.service_price_snapshot ?? null,
+    serviceCurrencySnapshot: row.service_currency_snapshot ?? null,
+    serviceDurationMinutesSnapshot: row.service_duration_minutes_snapshot ?? null,
     date,
     time,
     status: (row.status || "pending") as BookingStatus,
@@ -119,5 +125,22 @@ export function mapApiWorkspaceToSettings(row: WorkspaceDto): WorkspaceSettings 
     aiInteractionsUsed: row.ai_interactions_used,
     aiInteractionsLimit: row.ai_interactions_limit,
     suspendedReason: row.suspended_reason ?? null,
+  };
+}
+
+export function mapApiServiceToService(row: ServiceDto): Service {
+  const nowIso = new Date().toISOString();
+  return {
+    id: row.id,
+    workspaceId: row.workspace_id,
+    name: row.name,
+    description: row.description ?? null,
+    price: row.price,
+    currency: row.currency || "MXN",
+    durationMinutes: row.duration_minutes,
+    isActive: row.is_active,
+    deletedAt: row.deleted_at ?? null,
+    createdAt: row.created_at ?? nowIso,
+    updatedAt: row.updated_at ?? nowIso,
   };
 }

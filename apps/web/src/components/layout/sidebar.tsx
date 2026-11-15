@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   CalendarCheck,
+  Scissors,
   Users,
   CreditCard,
   BotMessageSquare,
@@ -16,6 +17,7 @@ import { cn } from "@/lib/utils";
 const navItems = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Bookings", href: "/dashboard/bookings", icon: CalendarCheck },
+  { label: "Services", href: "/dashboard/services", icon: Scissors },
   { label: "Clients", href: "/dashboard/clients", icon: Users },
   // { label: "Payments", href: "/dashboard/payments", icon: CreditCard },
   {

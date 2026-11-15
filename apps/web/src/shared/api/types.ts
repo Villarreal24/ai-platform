@@ -64,6 +64,90 @@ export interface paths {
         patch: operations["patch_my_workspace_settings_workspaces_me_settings_patch"];
         trace?: never;
     };
+    "/services/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List workspace services
+         * @description List catalog services for the authenticated tenant workspace.
+         */
+        get: operations["list_workspace_services_services__get"];
+        put?: never;
+        /**
+         * Create a catalog service
+         * @description Create a service with name, price/currency, positive duration, and active status.
+         */
+        post: operations["create_workspace_service_services__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{service_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a catalog service
+         * @description Edit a non-retired service in the current workspace without altering existing booking snapshots.
+         */
+        patch: operations["update_workspace_service_services__service_id__patch"];
+        trace?: never;
+    };
+    "/services/{service_id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Soft-retire a catalog service
+         * @description Retire a service by setting is_active=false and deleted_at without deleting appointment history.
+         */
+        post: operations["retire_workspace_service_services__service_id__retire_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{service_id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reactivate a soft-retired service
+         * @description Restore a soft-retired service by clearing deleted_at and setting is_active=true.
+         */
+        post: operations["reactivate_workspace_service_services__service_id__reactivate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/bookings/": {
         parameters: {
             query?: never;
@@ -79,7 +163,7 @@ export interface paths {
         put?: never;
         /**
          * Create a new booking
-         * @description Create a new booking in the tenant workspace.
+         * @description Create a new booking in the tenant workspace, freezing any linked service snapshot.
          */
         post: operations["create_booking_bookings__post"];
         delete?: never;
@@ -405,6 +489,21 @@ export interface components {
             created_at?: string | null;
         };
         /**
+         * ApiErrorResponse
+         * @description Uniform error response for OpenAPI schema documentation.
+         */
+        ApiErrorResponse: {
+            /**
+             * Ok
+             * @default false
+             */
+            ok: boolean;
+            /** Data */
+            data?: null;
+            error: components["schemas"]["ErrorPayload"];
+            meta?: components["schemas"]["ApiMeta"] | null;
+        };
+        /**
          * ApiMeta
          * @description Optional metadata envelope for list and paginated responses.
          */
@@ -479,6 +578,17 @@ export interface components {
              */
             ok: boolean;
             data?: components["schemas"]["PlatformAnalytics"] | null;
+            error?: components["schemas"]["ErrorPayload"] | null;
+            meta?: components["schemas"]["ApiMeta"] | null;
+        };
+        /** ApiResponse[ServiceResponse] */
+        ApiResponse_ServiceResponse_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            data?: components["schemas"]["ServiceResponse"] | null;
             error?: components["schemas"]["ErrorPayload"] | null;
             meta?: components["schemas"]["ApiMeta"] | null;
         };
@@ -576,6 +686,18 @@ export interface components {
             error?: components["schemas"]["ErrorPayload"] | null;
             meta?: components["schemas"]["ApiMeta"] | null;
         };
+        /** ApiResponse[list[ServiceResponse]] */
+        ApiResponse_list_ServiceResponse__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Data */
+            data?: components["schemas"]["ServiceResponse"][] | null;
+            error?: components["schemas"]["ErrorPayload"] | null;
+            meta?: components["schemas"]["ApiMeta"] | null;
+        };
         /** BookingCreate */
         BookingCreate: {
             /**
@@ -584,10 +706,15 @@ export interface components {
              */
             client_id: string;
             /**
-             * Title
-             * @description Booking title or service name
+             * Service Id
+             * @description Optional catalog service UUID; captures immutable service snapshot on creation
              */
-            title: string;
+            service_id?: string | null;
+            /**
+             * Title
+             * @description Booking title or service name (auto-populated from service when omitted)
+             */
+            title?: string | null;
             /**
              * Date
              * Format: date-time
@@ -624,10 +751,35 @@ export interface components {
              */
             client_id: string;
             /**
+             * Service Id
+             * @description Referenced catalog service UUID if linked
+             */
+            service_id?: string | null;
+            /**
              * Title
              * @description Booking title
              */
             title: string;
+            /**
+             * Service Name Snapshot
+             * @description Frozen service name agreed at booking time
+             */
+            service_name_snapshot?: string | null;
+            /**
+             * Service Price Snapshot
+             * @description Frozen service price agreed at booking time
+             */
+            service_price_snapshot?: number | null;
+            /**
+             * Service Currency Snapshot
+             * @description Frozen ISO currency agreed at booking time
+             */
+            service_currency_snapshot?: string | null;
+            /**
+             * Service Duration Minutes Snapshot
+             * @description Frozen duration in minutes agreed at booking time
+             */
+            service_duration_minutes_snapshot?: number | null;
             /**
              * Date
              * @description Scheduled datetime
@@ -855,6 +1007,143 @@ export interface components {
              * @default 0
              */
             total_ai_interactions: number;
+        };
+        /**
+         * ServiceCreate
+         * @description Payload to create a new service in the current business catalog.
+         */
+        ServiceCreate: {
+            /**
+             * Name
+             * @description Display name of the service
+             * @example Corte Clasico
+             */
+            name: string;
+            /**
+             * Description
+             * @description Optional customer-facing service description
+             * @example Corte con tijera y maquina con lavado incluido
+             */
+            description?: string | null;
+            /**
+             * Price
+             * @description Non-negative service price in the service currency
+             * @example 250
+             */
+            price: number;
+            /**
+             * Currency
+             * @description ISO 4217 3-letter currency code; defaults to workspace currency when omitted
+             * @example MXN
+             */
+            currency?: string | null;
+            /**
+             * Duration Minutes
+             * @description Positive service duration in minutes (1-1440)
+             * @example 30
+             */
+            duration_minutes: number;
+            /**
+             * Is Active
+             * @description Whether the service is initially active for scheduling and AI answers
+             * @default true
+             */
+            is_active: boolean;
+        };
+        /**
+         * ServiceResponse
+         * @description Service catalog entry owned by a tenant workspace.
+         */
+        ServiceResponse: {
+            /**
+             * Id
+             * @description Service UUID
+             */
+            id: string;
+            /**
+             * Workspace Id
+             * @description Owner workspace UUID
+             */
+            workspace_id: string;
+            /**
+             * Name
+             * @description Service name
+             */
+            name: string;
+            /**
+             * Description
+             * @description Optional description
+             */
+            description?: string | null;
+            /**
+             * Price
+             * @description Service price
+             */
+            price: number;
+            /**
+             * Currency
+             * @description ISO 4217 3-letter currency code
+             */
+            currency: string;
+            /**
+             * Duration Minutes
+             * @description Duration in minutes
+             */
+            duration_minutes: number;
+            /**
+             * Is Active
+             * @description Active status
+             */
+            is_active: boolean;
+            /**
+             * Deleted At
+             * @description Soft-retirement timestamp when retired; null while non-retired
+             */
+            deleted_at?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /**
+         * ServiceUpdate
+         * @description Partial update payload for an existing non-retired service.
+         */
+        ServiceUpdate: {
+            /**
+             * Name
+             * @description Updated display name of the service
+             * @example Corte + Barba
+             */
+            name?: string | null;
+            /**
+             * Description
+             * @description Updated description (null clears the description)
+             */
+            description?: string | null;
+            /**
+             * Price
+             * @description Updated non-negative price
+             * @example 300
+             */
+            price?: number | null;
+            /**
+             * Currency
+             * @description Updated ISO 4217 3-letter currency code
+             * @example MXN
+             */
+            currency?: string | null;
+            /**
+             * Duration Minutes
+             * @description Updated positive duration in minutes (1-1440)
+             * @example 45
+             */
+            duration_minutes?: number | null;
+            /**
+             * Is Active
+             * @description Toggle active availability without soft-retiring
+             */
+            is_active?: boolean | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -1182,6 +1471,258 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_WorkspaceResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_workspace_services_services__get: {
+        parameters: {
+            query?: {
+                /** @description Include soft-retired services (deleted_at is not null) */
+                include_retired?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_list_ServiceResponse__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_workspace_service_services__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ServiceResponse_"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    update_workspace_service_services__service_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ServiceResponse_"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    retire_workspace_service_services__service_id__retire_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ServiceResponse_"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reactivate_workspace_service_services__service_id__reactivate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ServiceResponse_"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
             /** @description Validation Error */

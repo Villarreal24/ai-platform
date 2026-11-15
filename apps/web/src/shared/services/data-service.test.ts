@@ -13,6 +13,8 @@ import {
   getRecentAIEvents,
   getAIEventsByBookingId,
   getDashboardStats,
+  getServices,
+  getServicesUncached,
   getWorkspaceSettings,
   getWorkspaceSettingsUncached,
   getClientsUncached,
@@ -186,6 +188,24 @@ describe("DataService with FastAPI backend", () => {
             ai_interactions_limit: 400,
             suspended_reason: null,
           },
+        };
+      }
+      if (path.startsWith("/services/")) {
+        return {
+          ok: true,
+          data: [
+            {
+              id: "svc-1",
+              workspace_id: "ws-1",
+              name: "Corte Clasico",
+              description: "Tijera y maquina",
+              price: 250,
+              currency: "MXN",
+              duration_minutes: 30,
+              is_active: true,
+              deleted_at: null,
+            },
+          ],
         };
       }
       return { ok: false, error: { code: "NOT_FOUND", message: "Not found" } };
@@ -385,6 +405,32 @@ describe("DataService with FastAPI backend", () => {
       const result = await getWorkspaceSettingsUncached();
       expect(result.workspace).toBeNull();
       expect(result.errorCode).toBe("NETWORK_ERROR");
+    });
+  });
+
+  describe("Services Catalog Service", () => {
+    it("fetches active services and supports includeRetired flag", async () => {
+      const active = await getServices();
+      const all = await getServices(true);
+
+      expect(active).toHaveLength(1);
+      expect(active[0].name).toBe("Corte Clasico");
+      expect(all).toHaveLength(1);
+      expect(vi.mocked(apiFetch)).toHaveBeenCalledWith("/services/");
+      expect(vi.mocked(apiFetch)).toHaveBeenCalledWith(
+        "/services/?include_retired=true",
+      );
+    });
+
+    it("returns empty array when apiFetch fails or throws", async () => {
+      vi.mocked(apiFetch).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "unauthorized", message: "Denied" },
+      });
+      expect(await getServicesUncached()).toEqual([]);
+
+      vi.mocked(apiFetch).mockRejectedValueOnce(new Error("Timeout"));
+      expect(await getServicesUncached()).toEqual([]);
     });
   });
 });

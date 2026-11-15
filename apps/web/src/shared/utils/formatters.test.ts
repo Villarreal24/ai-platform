@@ -3,15 +3,26 @@ import {
   formatCurrency,
   formatDate,
   formatDateTimeUtc,
+  formatDuration,
   formatTime,
   timeAgo,
 } from './formatters';
 
 describe('formatters utility', () => {
   describe('formatCurrency', () => {
-    it('formats numbers as MXN currency', () => {
-      const formatted = formatCurrency(1500);
-      expect(formatted).toContain('1,500');
+    it('formats numbers as MXN currency by default and supports custom ISO currency', () => {
+      expect(formatCurrency(1500)).toContain('1,500');
+      expect(formatCurrency(12.5, 'USD')).toContain('12.50');
+      expect(formatCurrency(100, 'invalid')).toContain('100');
+    });
+  });
+
+  describe('formatDuration', () => {
+    it('formats minutes, hours, and invalid durations cleanly', () => {
+      expect(formatDuration(30)).toBe('30 min');
+      expect(formatDuration(60)).toBe('1h');
+      expect(formatDuration(90)).toBe('1h 30m');
+      expect(formatDuration(0)).toBe('—');
     });
   });
 

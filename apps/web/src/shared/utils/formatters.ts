@@ -1,11 +1,27 @@
-/** Format a number as MXN currency */
-export function formatCurrency(amount: number): string {
+/** Format a number as currency (defaults to MXN) */
+export function formatCurrency(amount: number, currency = "MXN"): string {
+  const safeCurrency = /^[A-Z]{3}$/.test(currency.trim().toUpperCase())
+    ? currency.trim().toUpperCase()
+    : "MXN";
   return new Intl.NumberFormat("es-MX", {
     style: "currency",
-    currency: "MXN",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
+    currency: safeCurrency,
+    minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
   }).format(amount);
+}
+
+/** Format positive duration in minutes into a compact label */
+export function formatDuration(minutes: number): string {
+  if (!Number.isFinite(minutes) || minutes <= 0) {
+    return "—";
+  }
+  if (minutes < 60) {
+    return `${minutes} min`;
+  }
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return mins === 0 ? `${hours}h` : `${hours}h ${mins}m`;
 }
 
 /** Format ISO date (or YYYY-MM-DD) to readable string */

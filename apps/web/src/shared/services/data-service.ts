@@ -6,6 +6,7 @@ import type {
   Payment,
   AIEvent,
   BookingStatus,
+  Service,
   WorkspaceSettings,
 } from "@/shared/types";
 import {
@@ -13,11 +14,13 @@ import {
   mapApiBookingToBooking,
   mapApiPaymentToPayment,
   mapApiAIEventToAIEvent,
+  mapApiServiceToService,
   mapApiWorkspaceToSettings,
   type BookingDto,
   type ClientDto,
   type PaymentDto,
   type AIEventDto,
+  type ServiceDto,
   type WorkspaceDto,
 } from "./mappers";
 
@@ -204,10 +207,28 @@ export async function getWorkspaceSettingsUncached(): Promise<WorkspaceSettingsR
   }
 }
 
+// ── Services Catalog ─────────────────────────────────────────────
+
+export async function getServicesUncached(includeRetired = false): Promise<Service[]> {
+  const path = includeRetired ? "/services/?include_retired=true" : "/services/";
+  try {
+    const res = await apiFetch<ServiceDto[]>(path);
+    if (!res.ok || !res.data) {
+      console.warn("[data-service] Failed to fetch services:", res.error);
+      return [];
+    }
+    return res.data.map(mapApiServiceToService);
+  } catch (err) {
+    console.warn("[data-service] Unexpected error fetching services:", err);
+    return [];
+  }
+}
+
 // ── Request-scoped cache (dedupe within a single RSC render) ─────
 
 export const getBookings = cache(getBookingsUncached);
 export const getClients = cache(getClientsUncached);
 export const getPayments = cache(getPaymentsUncached);
 export const getAIEvents = cache(getAIEventsUncached);
+export const getServices = cache(getServicesUncached);
 export const getWorkspaceSettings = cache(getWorkspaceSettingsUncached);

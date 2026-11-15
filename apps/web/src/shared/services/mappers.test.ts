@@ -4,6 +4,7 @@ import {
   mapApiBookingToBooking,
   mapApiClientToClient,
   mapApiPaymentToPayment,
+  mapApiServiceToService,
 } from "./mappers";
 
 describe("domain mappers", () => {
@@ -176,6 +177,53 @@ describe("domain mappers", () => {
       });
 
       expect(event.type).toBe("agent.response");
+    });
+  });
+
+  describe("mapApiServiceToService", () => {
+    it("maps ServiceResponse fields including deleted_at and snapshot bookings", () => {
+      const service = mapApiServiceToService({
+        id: "svc-1",
+        workspace_id: "ws-1",
+        name: "Classic Haircut",
+        description: null,
+        price: 250,
+        currency: "MXN",
+        duration_minutes: 30,
+        is_active: true,
+        deleted_at: null,
+        created_at: "2026-11-15T10:00:00Z",
+        updated_at: "2026-11-15T10:00:00Z",
+      });
+
+      expect(service).toMatchObject({
+        id: "svc-1",
+        name: "Classic Haircut",
+        price: 250,
+        currency: "MXN",
+        durationMinutes: 30,
+        isActive: true,
+        deletedAt: null,
+      });
+
+      const snapBooking = mapApiBookingToBooking({
+        id: "book-snap",
+        workspace_id: "ws-1",
+        client_id: "c-1",
+        service_id: "svc-1",
+        title: "Old Title",
+        service_name_snapshot: "Agreed Cut",
+        service_price_snapshot: 250,
+        service_currency_snapshot: "MXN",
+        service_duration_minutes_snapshot: 30,
+        date: "2026-11-16T10:00:00Z",
+        status: "confirmed",
+        created_at: "2026-11-15T10:00:00Z",
+      });
+
+      expect(snapBooking.service).toBe("Agreed Cut");
+      expect(snapBooking.servicePriceSnapshot).toBe(250);
+      expect(snapBooking.serviceDurationMinutesSnapshot).toBe(30);
     });
   });
 });
