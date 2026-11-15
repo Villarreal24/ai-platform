@@ -25,5 +25,8 @@ class Settings(BaseSettings):
     # Webhooks (Tier 2)
     webhook_secret: str = "webhook-secret-key"
 
+    # Feature flags
+    allow_auto_provisioning: bool = False
+
 
 settings = Settings()

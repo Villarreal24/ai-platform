@@ -1,15 +1,24 @@
 import { cache } from "react";
 import { apiFetch } from "@/shared/api/client";
-import type { Booking, Client, Payment, AIEvent, BookingStatus } from "@/shared/types";
+import type {
+  Booking,
+  Client,
+  Payment,
+  AIEvent,
+  BookingStatus,
+  WorkspaceSettings,
+} from "@/shared/types";
 import {
   mapApiClientToClient,
   mapApiBookingToBooking,
   mapApiPaymentToPayment,
   mapApiAIEventToAIEvent,
+  mapApiWorkspaceToSettings,
   type BookingDto,
   type ClientDto,
   type PaymentDto,
   type AIEventDto,
+  type WorkspaceDto,
 } from "./mappers";
 
 // ── Clients ──────────────────────────────────────────────────────
@@ -165,9 +174,40 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   };
 }
 
+// ── Workspace Settings ───────────────────────────────────────────
+
+export interface WorkspaceSettingsResult {
+  workspace: WorkspaceSettings | null;
+  errorCode: string | null;
+}
+
+export async function getWorkspaceSettingsUncached(): Promise<WorkspaceSettingsResult> {
+  try {
+    const res = await apiFetch<WorkspaceDto>("/workspaces/me");
+    if (!res.ok || !res.data) {
+      console.warn("[data-service] Failed to fetch workspace settings:", res.error);
+      return {
+        workspace: null,
+        errorCode: res.error?.code ?? "WORKSPACE_FETCH_FAILED",
+      };
+    }
+    return {
+      workspace: mapApiWorkspaceToSettings(res.data),
+      errorCode: null,
+    };
+  } catch (err) {
+    console.warn("[data-service] Unexpected error fetching workspace settings:", err);
+    return {
+      workspace: null,
+      errorCode: "NETWORK_ERROR",
+    };
+  }
+}
+
 // ── Request-scoped cache (dedupe within a single RSC render) ─────
 
 export const getBookings = cache(getBookingsUncached);
 export const getClients = cache(getClientsUncached);
 export const getPayments = cache(getPaymentsUncached);
 export const getAIEvents = cache(getAIEventsUncached);
+export const getWorkspaceSettings = cache(getWorkspaceSettingsUncached);

@@ -7,10 +7,13 @@ are the definitive security barrier.
 
 from typing import Annotated, Any
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends
 
 from ai_platform_api.clients.supabase import get_admin_client, get_user_client
+from ai_platform_api.config import settings
+from ai_platform_api.errors import ForbiddenException
 from ai_platform_api.security.jwt import AuthenticatedUser, get_current_user
+from ai_platform_api.services.tenant_resolution import resolve_tenant_membership
 
 
 class TenantContext:
@@ -46,57 +49,32 @@ async def get_tenant_context(
 ) -> TenantContext:
     """Resolve workspace membership and return a tenant-scoped context.
 
-    1. Looks up workspace_members for the user using the admin client.
-    2. If no membership exists, auto-provisions a new workspace + owner member.
-    3. Returns TenantContext with a USER-SCOPED Supabase client (RLS enforced).
+    Uses `settings.allow_auto_provisioning` to switch between closed invite-only
+    pilot resolution (default) and race-safe JIT auto-provisioning.
     """
     admin = get_admin_client()
-
-    # Lookup membership
-    result = (
-        admin.table("workspace_members")
-        .select("workspace_id, role, workspaces(id, name, plan, is_active)")
-        .eq("user_id", user.user_id)
-        .limit(1)
-        .execute()
+    workspace_id, workspace_name, role = resolve_tenant_membership(
+        admin,
+        user,
+        allow_auto_provisioning=settings.allow_auto_provisioning,
     )
-
-    if result.data and len(result.data) > 0:
-        membership = result.data[0]
-        ws = membership.get("workspaces") or {}
-
-        if not ws.get("is_active", True):
-            raise HTTPException(
-                status_code=status.HTTP_402_PAYMENT_REQUIRED,
-                detail="Workspace subscription is inactive",
-            )
-
-        return TenantContext(
-            workspace_id=str(ws.get("id", membership.get("workspace_id", ""))),
-            workspace_name=str(ws.get("name", "Workspace")),
-            role=str(membership.get("role", "member")),
-            user=user,
-            db=get_user_client(user.access_token),  # RLS enforced
-        )
-
-    # Auto-provisioning flow for first-time login
-    ws_name = f"{user.email}'s workspace" if user.email else "My Workspace"
-    ws_result = admin.table("workspaces").insert({"name": ws_name}).execute()
-    new_ws = ws_result.data[0]
-    new_ws_id = str(new_ws["id"])
-
-    admin.table("workspace_members").insert(
-        {
-            "workspace_id": new_ws_id,
-            "user_id": user.user_id,
-            "role": "owner",
-        }
-    ).execute()
 
     return TenantContext(
-        workspace_id=new_ws_id,
-        workspace_name=str(new_ws.get("name", ws_name)),
-        role="owner",
+        workspace_id=workspace_id,
+        workspace_name=workspace_name,
+        role=role,
         user=user,
-        db=get_user_client(user.access_token),  # RLS enforced
+        db=get_user_client(user.access_token),
     )
+
+
+async def require_workspace_owner_or_admin(
+    ctx: Annotated[TenantContext, Depends(get_tenant_context)],
+) -> TenantContext:
+    """Enforce owner/admin workspace role before mutating business settings."""
+    if ctx.role not in ("owner", "admin"):
+        raise ForbiddenException(
+            code="insufficient_workspace_role",
+            message="Only workspace owner or admin can perform this operation",
+        )
+    return ctx

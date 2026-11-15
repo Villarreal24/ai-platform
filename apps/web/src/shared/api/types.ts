@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * Get current user workspace
-         * @description Retrieve workspace details and role for the authenticated user.
+         * @description Retrieve workspace details, minimum settings, and role for the authenticated user.
          */
         get: operations["get_my_workspace_workspaces_me_get"];
         put?: never;
@@ -42,6 +42,26 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/workspaces/me/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update minimum business settings for the current workspace
+         * @description Allows the workspace owner or admin to update display name, IANA timezone, ISO 4217 currency, and locale used by scheduling and assistant modules.
+         */
+        patch: operations["patch_my_workspace_settings_workspaces_me_settings_patch"];
         trace?: never;
     };
     "/bookings/": {
@@ -216,6 +236,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/workspaces/provision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Provision or configure a pilot business and its owner (Admin only)
+         * @description Repeat-safe operation keyed by `slug`. Creates or updates the workspace with minimum downstream settings, reconciles any empty legacy personal workspace for an existing user, or binds a pending email-scoped owner invitation.
+         */
+        post: operations["provision_pilot_workspace_admin_workspaces_provision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/workspaces/{workspace_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Activate or suspend a business workspace (Admin only)
+         * @description Toggle workspace active/suspended status and record audit metadata.
+         */
+        patch: operations["set_workspace_status_admin_workspaces__workspace_id__status_patch"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -270,6 +330,81 @@ export interface components {
             created_at?: string | null;
         };
         /**
+         * AdminWorkspaceSummary
+         * @description Typed workspace representation returned by Tier 3 admin endpoints.
+         */
+        AdminWorkspaceSummary: {
+            /**
+             * Id
+             * @description Workspace UUID
+             */
+            id: string;
+            /**
+             * Slug
+             * @description Unique business slug
+             */
+            slug?: string | null;
+            /**
+             * Name
+             * @description Business name
+             */
+            name: string;
+            /**
+             * Plan
+             * @description Subscription plan
+             * @default starter
+             */
+            plan: string;
+            /**
+             * Is Active
+             * @description Whether business is active
+             * @default true
+             */
+            is_active: boolean;
+            /**
+             * Timezone
+             * @description IANA business timezone
+             * @default America/Mexico_City
+             */
+            timezone: string;
+            /**
+             * Currency
+             * @description ISO 4217 currency code
+             * @default MXN
+             */
+            currency: string;
+            /**
+             * Locale
+             * @description Business locale
+             * @default es-MX
+             */
+            locale: string;
+            /**
+             * Ai Interactions Used
+             * @description Monthly usage counter
+             * @default 0
+             */
+            ai_interactions_used: number;
+            /**
+             * Ai Interactions Limit
+             * @description Monthly usage limit
+             * @default 400
+             */
+            ai_interactions_limit: number;
+            /**
+             * Suspended At
+             * @description Suspension timestamp if suspended
+             */
+            suspended_at?: string | null;
+            /**
+             * Suspended Reason
+             * @description Suspension reason if suspended
+             */
+            suspended_reason?: string | null;
+            /** Created At */
+            created_at?: string | null;
+        };
+        /**
          * ApiMeta
          * @description Optional metadata envelope for list and paginated responses.
          */
@@ -289,6 +424,17 @@ export interface components {
              */
             ok: boolean;
             data?: components["schemas"]["AIEventResponse"] | null;
+            error?: components["schemas"]["ErrorPayload"] | null;
+            meta?: components["schemas"]["ApiMeta"] | null;
+        };
+        /** ApiResponse[AdminWorkspaceSummary] */
+        ApiResponse_AdminWorkspaceSummary_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            data?: components["schemas"]["AdminWorkspaceSummary"] | null;
             error?: components["schemas"]["ErrorPayload"] | null;
             meta?: components["schemas"]["ApiMeta"] | null;
         };
@@ -336,6 +482,17 @@ export interface components {
             error?: components["schemas"]["ErrorPayload"] | null;
             meta?: components["schemas"]["ApiMeta"] | null;
         };
+        /** ApiResponse[WorkspaceProvisionResponse] */
+        ApiResponse_WorkspaceProvisionResponse_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            data?: components["schemas"]["WorkspaceProvisionResponse"] | null;
+            error?: components["schemas"]["ErrorPayload"] | null;
+            meta?: components["schemas"]["ApiMeta"] | null;
+        };
         /** ApiResponse[WorkspaceResponse] */
         ApiResponse_WorkspaceResponse_: {
             /**
@@ -356,6 +513,18 @@ export interface components {
             ok: boolean;
             /** Data */
             data?: components["schemas"]["AIEventResponse"][] | null;
+            error?: components["schemas"]["ErrorPayload"] | null;
+            meta?: components["schemas"]["ApiMeta"] | null;
+        };
+        /** ApiResponse[list[AdminWorkspaceSummary]] */
+        ApiResponse_list_AdminWorkspaceSummary__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Data */
+            data?: components["schemas"]["AdminWorkspaceSummary"][] | null;
             error?: components["schemas"]["ErrorPayload"] | null;
             meta?: components["schemas"]["ApiMeta"] | null;
         };
@@ -404,20 +573,6 @@ export interface components {
             ok: boolean;
             /** Data */
             data?: components["schemas"]["PaymentResponse"][] | null;
-            error?: components["schemas"]["ErrorPayload"] | null;
-            meta?: components["schemas"]["ApiMeta"] | null;
-        };
-        /** ApiResponse[list[dict[str, Any]]] */
-        ApiResponse_list_dict_str__Any___: {
-            /**
-             * Ok
-             * @default true
-             */
-            ok: boolean;
-            /** Data */
-            data?: {
-                [key: string]: unknown;
-            }[] | null;
             error?: components["schemas"]["ErrorPayload"] | null;
             meta?: components["schemas"]["ApiMeta"] | null;
         };
@@ -714,16 +869,137 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
-        /** WorkspaceResponse */
+        /**
+         * WorkspaceProvisionRequest
+         * @description Repeat-safe request to provision/configure a pilot business and its owner.
+         */
+        WorkspaceProvisionRequest: {
+            /**
+             * Slug
+             * @description Natural idempotency key for the business (lowercase alphanumeric + hyphens)
+             * @example barberia-piloto-cdmx
+             */
+            slug: string;
+            /**
+             * Name
+             * @description Business display name
+             * @example Barberia Piloto CDMX
+             */
+            name: string;
+            /**
+             * Owner Email
+             * Format: email
+             * @description Email address of the business owner
+             * @example owner@barberia.mx
+             */
+            owner_email: string;
+            /**
+             * Plan
+             * @description Workspace subscription tier
+             * @default starter
+             * @enum {string}
+             */
+            plan: "starter" | "pro";
+            /**
+             * Ai Interactions Limit
+             * @description Monthly AI interaction cap
+             * @default 400
+             */
+            ai_interactions_limit: number;
+            /**
+             * Timezone
+             * @description IANA timezone required by scheduling and assistant modules
+             * @default America/Mexico_City
+             * @example America/Mexico_City
+             */
+            timezone: string;
+            /**
+             * Currency
+             * @description ISO 4217 3-letter currency code
+             * @default MXN
+             * @example MXN
+             */
+            currency: string;
+            /**
+             * Locale
+             * @description Business locale code
+             * @default es-MX
+             * @example es-MX
+             */
+            locale: string;
+            /**
+             * Is Active
+             * @description Initial active state of the provisioned workspace
+             * @default true
+             */
+            is_active: boolean;
+            /**
+             * Send Invite Email
+             * @description When true and owner has no auth.users record, trigger Supabase Auth email invite
+             * @default false
+             */
+            send_invite_email: boolean;
+            /**
+             * Reconcile Empty Personal Workspace
+             * @description Cleanly remove an owner's empty legacy auto-provisioned workspace on attachment
+             * @default true
+             */
+            reconcile_empty_personal_workspace: boolean;
+        };
+        /**
+         * WorkspaceProvisionResponse
+         * @description Result of an idempotent business provisioning operation.
+         */
+        WorkspaceProvisionResponse: {
+            workspace: components["schemas"]["AdminWorkspaceSummary"];
+            /**
+             * Created
+             * @description True when a new workspace was created; False when an existing slug was updated
+             */
+            created: boolean;
+            /**
+             * Owner Email
+             * @description Normalized email bound as workspace owner
+             */
+            owner_email: string;
+            /**
+             * Owner User Id
+             * @description Resolved auth.users UUID if owner account already exists
+             */
+            owner_user_id?: string | null;
+            /**
+             * Invitation Status
+             * @description Outcome of owner membership / invitation binding
+             * @enum {string}
+             */
+            invitation_status: "active_member" | "pending_invitation" | "invited_via_email";
+            /**
+             * Reconciled Orphan Workspace Id
+             * @description ID of empty legacy auto-provisioned workspace removed during reconciliation
+             */
+            reconciled_orphan_workspace_id?: string | null;
+        };
+        /**
+         * WorkspaceResponse
+         * @description Tenant workspace details returned to authenticated members.
+         */
         WorkspaceResponse: {
             /**
              * Id
              * @description Workspace unique identifier
+             * @example ws-uuid-1
              */
             id: string;
             /**
+             * Slug
+             * @description Unique URL-safe business identifier
+             * @example barberia-piloto
+             */
+            slug?: string | null;
+            /**
              * Name
              * @description Workspace human-readable name
+             * @example Barberia Centro
              */
             name: string;
             /**
@@ -745,6 +1021,27 @@ export interface components {
              */
             is_active: boolean;
             /**
+             * Timezone
+             * @description IANA timezone for scheduling and assistant replies
+             * @default America/Mexico_City
+             * @example America/Mexico_City
+             */
+            timezone: string;
+            /**
+             * Currency
+             * @description ISO 4217 3-letter currency code
+             * @default MXN
+             * @example MXN
+             */
+            currency: string;
+            /**
+             * Locale
+             * @description Default business language/locale
+             * @default es-MX
+             * @example es-MX
+             */
+            locale: string;
+            /**
              * Ai Interactions Used
              * @description Count of AI interactions consumed
              * @default 0
@@ -756,8 +1053,65 @@ export interface components {
              * @default 400
              */
             ai_interactions_limit: number;
+            /**
+             * Suspended At
+             * @description Timestamp when workspace was suspended
+             */
+            suspended_at?: string | null;
+            /**
+             * Suspended Reason
+             * @description Administrative reason for suspension
+             */
+            suspended_reason?: string | null;
             /** Created At */
             created_at?: string | null;
+        };
+        /**
+         * WorkspaceSettingsUpdate
+         * @description Minimum business settings editable by workspace owner or admin.
+         */
+        WorkspaceSettingsUpdate: {
+            /**
+             * Name
+             * @description Business display name
+             * @example Barberia El Catrin
+             */
+            name?: string | null;
+            /**
+             * Timezone
+             * @description IANA timezone identifier
+             * @example America/Mexico_City
+             */
+            timezone?: string | null;
+            /**
+             * Currency
+             * @description ISO 4217 3-letter currency code
+             * @example MXN
+             */
+            currency?: string | null;
+            /**
+             * Locale
+             * @description Language/locale code (ll or ll-RR)
+             * @example es-MX
+             */
+            locale?: string | null;
+        };
+        /**
+         * WorkspaceStatusUpdateRequest
+         * @description Request to activate or suspend a business workspace.
+         */
+        WorkspaceStatusUpdateRequest: {
+            /**
+             * Is Active
+             * @description Target active status
+             */
+            is_active: boolean;
+            /**
+             * Reason
+             * @description Optional operational reason for suspension or reactivation
+             * @example Pilot paused by founder
+             */
+            reason?: string | null;
         };
     };
     responses: never;
@@ -804,6 +1158,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_WorkspaceResponse_"];
+                };
+            };
+        };
+    };
+    patch_my_workspace_settings_workspaces_me_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_WorkspaceResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1079,7 +1466,75 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponse_list_dict_str__Any___"];
+                    "application/json": components["schemas"]["ApiResponse_list_AdminWorkspaceSummary__"];
+                };
+            };
+        };
+    };
+    provision_pilot_workspace_admin_workspaces_provision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceProvisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_WorkspaceProvisionResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_workspace_status_admin_workspaces__workspace_id__status_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceStatusUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_AdminWorkspaceSummary_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
