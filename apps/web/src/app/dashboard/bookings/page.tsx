@@ -1,6 +1,11 @@
 import { Sparkles } from "lucide-react";
 import { getBookings } from "@/shared/services/data-service";
-import { formatDate, formatTime } from "@/shared/utils/formatters";
+import {
+  formatCurrency,
+  formatDate,
+  formatDuration,
+  formatTime,
+} from "@/shared/utils/formatters";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +40,7 @@ function getStatusStyle(status: string | undefined): StatusChip {
   return { ...fallbackStatusStyle, label: labelForStatus(status) };
 }
 
-export default async function BookingsPage() {
+export default async function BookingsPage(): Promise<React.ReactElement> {
   const bookings = await getBookings();
 
   return (
@@ -96,6 +101,24 @@ export default async function BookingsPage() {
                   <p className="text-sm text-text-secondary">
                     {b.service ?? "—"}
                   </p>
+                  {(b.servicePriceSnapshot != null ||
+                    b.serviceDurationMinutesSnapshot != null) && (
+                    <p className="text-xs text-text-muted">
+                      {b.servicePriceSnapshot != null
+                        ? formatCurrency(
+                            b.servicePriceSnapshot,
+                            b.serviceCurrencySnapshot ?? "MXN",
+                          )
+                        : ""}
+                      {b.servicePriceSnapshot != null &&
+                      b.serviceDurationMinutesSnapshot != null
+                        ? " · "
+                        : ""}
+                      {b.serviceDurationMinutesSnapshot != null
+                        ? formatDuration(b.serviceDurationMinutesSnapshot)
+                        : ""}
+                    </p>
+                  )}
                 </div>
                 <div className="flex-1">
                   <p className="text-sm text-text-secondary">
