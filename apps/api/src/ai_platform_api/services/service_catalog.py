@@ -2,7 +2,7 @@
 
 import logging
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Protocol
 
 from ai_platform_api.errors import ConflictException, NotFoundException
 from ai_platform_api.schemas.service import (
@@ -10,9 +10,18 @@ from ai_platform_api.schemas.service import (
     ServiceResponse,
     ServiceUpdate,
 )
-from ai_platform_api.security.dependencies import TenantContext
 
 logger = logging.getLogger(__name__)
+
+
+class CatalogTenantContext(Protocol):
+    """Inward tenant/database interface required by catalog domain operations."""
+
+    @property
+    def workspace_id(self) -> str: ...
+
+    @property
+    def db(self) -> Any: ...
 
 SERVICE_SELECT_COLUMNS = (
     "id, workspace_id, name, description, price, currency, "
@@ -37,7 +46,7 @@ def row_to_service_response(row: dict[str, Any]) -> ServiceResponse:
     )
 
 
-def _get_workspace_default_currency(ctx: TenantContext) -> str:
+def _get_workspace_default_currency(ctx: CatalogTenantContext) -> str:
     res = (
         ctx.db.table("workspaces")
         .select("currency")
@@ -57,7 +66,7 @@ def _get_workspace_default_currency(ctx: TenantContext) -> str:
 
 
 def _get_service_row_in_workspace(
-    ctx: TenantContext,
+    ctx: CatalogTenantContext,
     service_id: str,
 ) -> dict[str, Any]:
     res = (
@@ -82,7 +91,7 @@ def _is_unique_name_conflict(exc: Exception) -> bool:
 
 
 def list_services(
-    ctx: TenantContext,
+    ctx: CatalogTenantContext,
     *,
     include_retired: bool = False,
 ) -> list[ServiceResponse]:
@@ -98,7 +107,7 @@ def list_services(
     return [row_to_service_response(row) for row in (res.data or [])]
 
 
-def create_service(ctx: TenantContext, payload: ServiceCreate) -> ServiceResponse:
+def create_service(ctx: CatalogTenantContext, payload: ServiceCreate) -> ServiceResponse:
     """Create a catalog service owned by the active workspace."""
     currency = payload.currency or _get_workspace_default_currency(ctx)
     record = {
@@ -124,7 +133,7 @@ def create_service(ctx: TenantContext, payload: ServiceCreate) -> ServiceRespons
 
 
 def update_service(
-    ctx: TenantContext,
+    ctx: CatalogTenantContext,
     service_id: str,
     payload: ServiceUpdate,
 ) -> ServiceResponse:
@@ -162,7 +171,7 @@ def update_service(
     return row_to_service_response(res.data[0])
 
 
-def retire_service(ctx: TenantContext, service_id: str) -> ServiceResponse:
+def retire_service(ctx: CatalogTenantContext, service_id: str) -> ServiceResponse:
     """Soft-retire a service by setting is_active=false and deleted_at timestamp."""
     existing = _get_service_row_in_workspace(ctx, service_id)
     if existing.get("deleted_at") is not None and not existing.get("is_active", False):
@@ -174,17 +183,16 @@ def retire_service(ctx: TenantContext, service_id: str) -> ServiceResponse:
         .update({"is_active": False, "deleted_at": now_iso})
         .eq("id", service_id)
         .eq("workspace_id", ctx.workspace_id)
+        .is_("deleted_at", "null")
         .execute()
     )
     if not res.data:
-        raise NotFoundException(
-            code="service_not_found",
-            message=f"Service {service_id} not found",
-        )
+        # Another request retired the row concurrently; return persisted original deleted_at.
+        return row_to_service_response(_get_service_row_in_workspace(ctx, service_id))
     return row_to_service_response(res.data[0])
 
 
-def reactivate_service(ctx: TenantContext, service_id: str) -> ServiceResponse:
+def reactivate_service(ctx: CatalogTenantContext, service_id: str) -> ServiceResponse:
     """Restore a soft-retired service by clearing deleted_at and setting is_active=true."""
     existing = _get_service_row_in_workspace(ctx, service_id)
     if existing.get("deleted_at") is None and existing.get("is_active", False):

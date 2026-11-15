@@ -436,3 +436,30 @@ async def test_update_service_handles_concurrent_retirement_race():
         mock_query.is_.assert_called_with("deleted_at", "null")
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_retire_service_preserves_original_deleted_at_under_concurrency():
+    ctx, _db, mock_query = _make_tenant_ctx(role="owner")
+    original_timestamp = "2026-11-15T10:00:00Z"
+    retired_row = _sample_service_row(is_active=False, deleted_at=original_timestamp)
+    mock_query.execute.side_effect = [
+        MagicMock(data=[_sample_service_row()]),  # initial read sees active row
+        MagicMock(data=[]),  # conditional update (.is_("deleted_at", "null")) loses race
+        MagicMock(data=[retired_row]),  # refetch returns winning writer's row
+    ]
+
+    app.dependency_overrides[get_tenant_context] = lambda: ctx
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as ac:
+            res = await ac.post(f"/services/{SERVICE_UUID_1}/retire")
+
+        assert res.status_code == 200
+        data = res.json()["data"]
+        assert data["is_active"] is False
+        assert data["deleted_at"] == original_timestamp
+        mock_query.is_.assert_called_with("deleted_at", "null")
+    finally:
+        app.dependency_overrides.clear()
