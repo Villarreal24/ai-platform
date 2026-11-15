@@ -46,14 +46,10 @@ BEGIN
       NEW.service_price_snapshot := v_service.price;
       NEW.service_currency_snapshot := v_service.currency;
       NEW.service_duration_minutes_snapshot := v_service.duration_minutes;
-    ELSIF current_user NOT IN ('postgres', 'supabase_admin', 'service_role')
-       AND coalesce(auth.role(), '') <> 'service_role'
-       AND (
-         NEW.service_name_snapshot IS NOT NULL
-         OR NEW.service_price_snapshot IS NOT NULL
-         OR NEW.service_currency_snapshot IS NOT NULL
-         OR NEW.service_duration_minutes_snapshot IS NOT NULL
-       )
+    ELSIF NEW.service_name_snapshot IS NOT NULL
+       OR NEW.service_price_snapshot IS NOT NULL
+       OR NEW.service_currency_snapshot IS NOT NULL
+       OR NEW.service_duration_minutes_snapshot IS NOT NULL
     THEN
       RAISE EXCEPTION 'Booking service snapshots require a valid service_id'
         USING ERRCODE = '42501';
@@ -62,28 +58,14 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  -- TG_OP = 'UPDATE': preserve captured snapshots and prevent tampering
-  IF OLD.service_id IS NOT NULL THEN
-    IF NEW.service_id IS DISTINCT FROM OLD.service_id
-       OR NEW.service_name_snapshot IS DISTINCT FROM OLD.service_name_snapshot
-       OR NEW.service_price_snapshot IS DISTINCT FROM OLD.service_price_snapshot
-       OR NEW.service_currency_snapshot IS DISTINCT FROM OLD.service_currency_snapshot
-       OR NEW.service_duration_minutes_snapshot IS DISTINCT FROM OLD.service_duration_minutes_snapshot
-    THEN
-      RAISE EXCEPTION 'Booking service snapshots are immutable once recorded'
-        USING ERRCODE = '42501';
-    END IF;
-  ELSIF current_user NOT IN ('postgres', 'supabase_admin', 'service_role')
-     AND coalesce(auth.role(), '') <> 'service_role'
-     AND (
-       NEW.service_id IS DISTINCT FROM OLD.service_id
-       OR NEW.service_name_snapshot IS DISTINCT FROM OLD.service_name_snapshot
-       OR NEW.service_price_snapshot IS DISTINCT FROM OLD.service_price_snapshot
-       OR NEW.service_currency_snapshot IS DISTINCT FROM OLD.service_currency_snapshot
-       OR NEW.service_duration_minutes_snapshot IS DISTINCT FROM OLD.service_duration_minutes_snapshot
-     )
+  -- TG_OP = 'UPDATE': service references and captured snapshots are unconditionally immutable
+  IF NEW.service_id IS DISTINCT FROM OLD.service_id
+     OR NEW.service_name_snapshot IS DISTINCT FROM OLD.service_name_snapshot
+     OR NEW.service_price_snapshot IS DISTINCT FROM OLD.service_price_snapshot
+     OR NEW.service_currency_snapshot IS DISTINCT FROM OLD.service_currency_snapshot
+     OR NEW.service_duration_minutes_snapshot IS DISTINCT FROM OLD.service_duration_minutes_snapshot
   THEN
-    RAISE EXCEPTION 'Booking service snapshots cannot be modified after creation'
+    RAISE EXCEPTION 'Booking service references and snapshots are immutable'
       USING ERRCODE = '42501';
   END IF;
 

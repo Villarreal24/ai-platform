@@ -335,4 +335,29 @@ describe("ServiceCatalogClient", () => {
       screen.queryByText("No services match the current filter."),
     ).not.toBeInTheDocument();
   });
+
+  it("syncs local state when server refresh delivers updated initialServices", () => {
+    const { rerender } = render(
+      <ServiceCatalogClient
+        initialServices={[activeService]}
+        defaultCurrency="MXN"
+        userRole="owner"
+        workspaceErrorCode={null}
+      />,
+    );
+    expect(screen.getByText("Classic Haircut")).toBeInTheDocument();
+
+    rerender(
+      <ServiceCatalogClient
+        initialServices={[
+          { ...activeService, name: "Refreshed Haircut", price: 310 },
+        ]}
+        defaultCurrency="MXN"
+        userRole="owner"
+        workspaceErrorCode={null}
+      />,
+    );
+    expect(screen.getByText("Refreshed Haircut")).toBeInTheDocument();
+    expect(screen.queryByText("Classic Haircut")).not.toBeInTheDocument();
+  });
 });

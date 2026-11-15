@@ -33,7 +33,12 @@ export function ServiceCatalogClient({
   const router = useRouter();
   const canManage = userRole === "owner" || userRole === "admin";
 
+  const [prevInitialServices, setPrevInitialServices] = useState<Service[]>(initialServices);
   const [services, setServices] = useState<Service[]>(initialServices);
+  if (prevInitialServices !== initialServices) {
+    setPrevInitialServices(initialServices);
+    setServices(initialServices);
+  }
   const [filter, setFilter] = useState<FilterMode>("active");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
