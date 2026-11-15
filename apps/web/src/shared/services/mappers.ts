@@ -130,13 +130,18 @@ export function mapApiWorkspaceToSettings(row: WorkspaceDto): WorkspaceSettings 
 
 export function mapApiServiceToService(row: ServiceDto): Service {
   const nowIso = new Date().toISOString();
+  let currency = row.currency?.trim().toUpperCase();
+  if (!currency) {
+    console.warn(`[mappers] Service ${row.id} missing currency; falling back to MXN`);
+    currency = "MXN";
+  }
   return {
     id: row.id,
     workspaceId: row.workspace_id,
     name: row.name,
     description: row.description ?? null,
     price: row.price,
-    currency: row.currency || "MXN",
+    currency,
     durationMinutes: row.duration_minutes,
     isActive: row.is_active,
     deletedAt: row.deleted_at ?? null,

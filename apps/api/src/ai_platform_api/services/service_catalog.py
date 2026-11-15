@@ -31,13 +31,23 @@ SERVICE_SELECT_COLUMNS = (
 
 def row_to_service_response(row: dict[str, Any]) -> ServiceResponse:
     """Map a database service row into `ServiceResponse`."""
+    raw_currency = row.get("currency")
+    if isinstance(raw_currency, str) and raw_currency.strip():
+        currency = raw_currency.strip().upper()
+    else:
+        logger.warning(
+            "Service %s missing valid currency; falling back to MXN",
+            row.get("id"),
+        )
+        currency = "MXN"
+
     return ServiceResponse(
         id=str(row["id"]),
         workspace_id=str(row["workspace_id"]),
         name=str(row["name"]),
         description=row.get("description"),
         price=float(row["price"]),
-        currency=str(row.get("currency") or "MXN"),
+        currency=currency,
         duration_minutes=int(row["duration_minutes"]),
         is_active=bool(row.get("is_active", True)),
         deleted_at=row.get("deleted_at"),
