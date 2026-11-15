@@ -20,6 +20,7 @@ interface Props {
   defaultCurrency: string;
   userRole: string;
   workspaceErrorCode: string | null;
+  catalogErrorCode?: string | null;
 }
 
 export function ServiceCatalogClient({
@@ -27,6 +28,7 @@ export function ServiceCatalogClient({
   defaultCurrency,
   userRole,
   workspaceErrorCode,
+  catalogErrorCode = null,
 }: Props): React.ReactElement {
   const router = useRouter();
   const canManage = userRole === "owner" || userRole === "admin";
@@ -120,18 +122,14 @@ export function ServiceCatalogClient({
     setIsSubmitting(true);
     setErrorMessage(null);
     try {
-      const response = await fetch(`/api/services/${serviceId}/${action}`, {
-        method: "POST",
-      });
+      const response = await fetch(`/api/services/${serviceId}/${action}`, { method: "POST" });
       const body = (await response.json()) as ApiResponse<Service>;
       if (!response.ok || !body.ok || !body.data) {
         setErrorMessage(body.error?.message ?? `Unable to ${action} service.`);
         return;
       }
       const updated = body.data;
-      setServices((prev) =>
-        prev.map((item) => (item.id === updated.id ? updated : item)),
-      );
+      setServices((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
       router.refresh();
     } catch {
       setErrorMessage(`Network error while trying to ${action} service.`);
@@ -169,18 +167,18 @@ export function ServiceCatalogClient({
           Unable to verify workspace configuration ({workspaceErrorCode}).
         </div>
       )}
-
+      {catalogErrorCode && (
+        <div role="alert" className="rounded-2xl border border-error-500/30 bg-error-500/10 p-4 text-sm text-error-400">
+          Unable to load service catalog ({catalogErrorCode}). Refresh once the API is available.
+        </div>
+      )}
       {!canManage && (
         <div className="rounded-2xl border border-surface-border bg-surface-raised p-4 text-sm text-text-secondary">
           Read-only view: only workspace owners or admins can create, edit, or retire services.
         </div>
       )}
-
       {errorMessage && (
-        <div
-          role="alert"
-          className="rounded-2xl border border-error-500/30 bg-error-500/10 p-4 text-sm text-error-400"
-        >
+        <div role="alert" className="rounded-2xl border border-error-500/30 bg-error-500/10 p-4 text-sm text-error-400">
           {errorMessage}
         </div>
       )}
@@ -221,7 +219,9 @@ export function ServiceCatalogClient({
           <div className="flex flex-col items-center justify-center gap-2 px-5 py-10 text-center">
             <Scissors size={20} className="text-text-muted" />
             <p className="text-sm text-text-muted">
-              No services match the current filter.
+              {catalogErrorCode
+                ? "Catalog unavailable while the upstream API is unreachable."
+                : "No services match the current filter."}
             </p>
           </div>
         ) : (

@@ -209,18 +209,34 @@ export async function getWorkspaceSettingsUncached(): Promise<WorkspaceSettingsR
 
 // ── Services Catalog ─────────────────────────────────────────────
 
-export async function getServicesUncached(includeRetired = false): Promise<Service[]> {
+export interface ServicesCatalogResult {
+  services: Service[];
+  errorCode: string | null;
+}
+
+export async function getServicesUncached(
+  includeRetired = false,
+): Promise<ServicesCatalogResult> {
   const path = includeRetired ? "/services/?include_retired=true" : "/services/";
   try {
     const res = await apiFetch<ServiceDto[]>(path);
     if (!res.ok || !res.data) {
       console.warn("[data-service] Failed to fetch services:", res.error);
-      return [];
+      return {
+        services: [],
+        errorCode: res.error?.code ?? "SERVICES_FETCH_FAILED",
+      };
     }
-    return res.data.map(mapApiServiceToService);
+    return {
+      services: res.data.map(mapApiServiceToService),
+      errorCode: null,
+    };
   } catch (err) {
     console.warn("[data-service] Unexpected error fetching services:", err);
-    return [];
+    return {
+      services: [],
+      errorCode: "NETWORK_ERROR",
+    };
   }
 }
 

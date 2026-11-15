@@ -315,4 +315,24 @@ describe("ServiceCatalogClient", () => {
       expect(screen.getByText("Free Consult")).toBeInTheDocument();
     });
   });
+
+  it("renders catalog outage state instead of empty state when catalogErrorCode is present", () => {
+    render(
+      <ServiceCatalogClient
+        initialServices={[]}
+        defaultCurrency="MXN"
+        userRole="owner"
+        workspaceErrorCode={null}
+        catalogErrorCode="NETWORK_ERROR"
+      />,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Unable to load service catalog (NETWORK_ERROR)",
+    );
+    expect(screen.getByText(/Catalog unavailable/i)).toBeInTheDocument();
+    expect(
+      screen.queryByText("No services match the current filter."),
+    ).not.toBeInTheDocument();
+  });
 });

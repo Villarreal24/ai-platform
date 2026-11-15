@@ -205,18 +205,3 @@ def reactivate_service(ctx: TenantContext, service_id: str) -> ServiceResponse:
             message=f"Service {service_id} not found",
         )
     return row_to_service_response(res.data[0])
-
-
-def resolve_active_service_for_booking(
-    ctx: TenantContext,
-    service_id: str,
-) -> ServiceResponse:
-    """Fetch an active, non-retired service in the caller's workspace for booking snapshot."""
-    row = _get_service_row_in_workspace(ctx, service_id)
-    service = row_to_service_response(row)
-    if service.deleted_at is not None or not service.is_active:
-        raise ConflictException(
-            code="service_unavailable",
-            message="Cannot create a booking for a retired or inactive service",
-        )
-    return service

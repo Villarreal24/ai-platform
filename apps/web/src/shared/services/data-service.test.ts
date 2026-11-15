@@ -413,24 +413,32 @@ describe("DataService with FastAPI backend", () => {
       const active = await getServices();
       const all = await getServices(true);
 
-      expect(active).toHaveLength(1);
-      expect(active[0].name).toBe("Corte Clasico");
-      expect(all).toHaveLength(1);
+      expect(active.errorCode).toBeNull();
+      expect(active.services).toHaveLength(1);
+      expect(active.services[0].name).toBe("Corte Clasico");
+      expect(all.errorCode).toBeNull();
+      expect(all.services).toHaveLength(1);
       expect(vi.mocked(apiFetch)).toHaveBeenCalledWith("/services/");
       expect(vi.mocked(apiFetch)).toHaveBeenCalledWith(
         "/services/?include_retired=true",
       );
     });
 
-    it("returns empty array when apiFetch fails or throws", async () => {
+    it("surfaces errorCode when apiFetch fails or throws instead of masquerading as empty", async () => {
       vi.mocked(apiFetch).mockResolvedValueOnce({
         ok: false,
         error: { code: "unauthorized", message: "Denied" },
       });
-      expect(await getServicesUncached()).toEqual([]);
+      expect(await getServicesUncached()).toEqual({
+        services: [],
+        errorCode: "unauthorized",
+      });
 
       vi.mocked(apiFetch).mockRejectedValueOnce(new Error("Timeout"));
-      expect(await getServicesUncached()).toEqual([]);
+      expect(await getServicesUncached()).toEqual({
+        services: [],
+        errorCode: "NETWORK_ERROR",
+      });
     });
   });
 });

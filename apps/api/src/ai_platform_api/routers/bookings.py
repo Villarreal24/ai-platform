@@ -5,12 +5,12 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, status
 
 from ai_platform_api.envelope import ApiMeta, ApiResponse
+from ai_platform_api.errors import ConflictException, NotFoundException
 from ai_platform_api.schemas.booking import (
     BookingCreate,
     BookingResponse,
 )
 from ai_platform_api.security.dependencies import TenantContext, get_tenant_context
-from ai_platform_api.services.service_catalog import resolve_active_service_for_booking
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
@@ -86,26 +86,51 @@ async def create_booking(
     payload: BookingCreate,
     ctx: Annotated[TenantContext, Depends(get_tenant_context)],
 ) -> ApiResponse[BookingResponse]:
-    """Create a new booking in the tenant workspace, freezing any linked service snapshot."""
+    """Create a new booking in the tenant workspace, atomically freezing service snapshots."""
+    date_str = (
+        payload.date.isoformat()
+        if hasattr(payload.date, "isoformat")
+        else str(payload.date)
+    )
+
+    if payload.service_id is not None:
+        try:
+            result = ctx.db.rpc(
+                "create_booking_from_service",
+                {
+                    "p_workspace_id": ctx.workspace_id,
+                    "p_client_id": payload.client_id,
+                    "p_service_id": str(payload.service_id),
+                    "p_title": payload.title,
+                    "p_date": date_str,
+                    "p_status": payload.status,
+                    "p_notes": payload.notes,
+                },
+            ).execute()
+        except Exception as exc:
+            err_text = str(exc)
+            if "service_not_found" in err_text or "P0002" in err_text:
+                raise NotFoundException(
+                    code="service_not_found",
+                    message=f"Service {payload.service_id} not found",
+                ) from exc
+            if "service_unavailable" in err_text or "P0001" in err_text:
+                raise ConflictException(
+                    code="service_unavailable",
+                    message="Cannot create a booking for a retired or inactive service",
+                ) from exc
+            raise
+
+        created_row = result.data[0] if isinstance(result.data, list) else result.data
+        return ApiResponse(data=_row_to_booking_response(created_row))
+
     record: dict[str, Any] = {
         "workspace_id": ctx.workspace_id,
         "client_id": payload.client_id,
         "title": payload.title,
-        "date": payload.date.isoformat()
-        if hasattr(payload.date, "isoformat")
-        else str(payload.date),
+        "date": date_str,
         "status": payload.status,
         "notes": payload.notes,
     }
-
-    if payload.service_id is not None:
-        service = resolve_active_service_for_booking(ctx, str(payload.service_id))
-        record["service_id"] = service.id
-        record["title"] = payload.title or service.name
-        record["service_name_snapshot"] = service.name
-        record["service_price_snapshot"] = service.price
-        record["service_currency_snapshot"] = service.currency
-        record["service_duration_minutes_snapshot"] = service.duration_minutes
-
     result = ctx.db.table("bookings").insert(record).execute()
     return ApiResponse(data=_row_to_booking_response(result.data[0]))
