@@ -163,7 +163,7 @@ export interface paths {
         put?: never;
         /**
          * Create a new booking
-         * @description Create a new booking in the tenant workspace, freezing any linked service snapshot.
+         * @description Create a new booking in the tenant workspace, atomically freezing service snapshots.
          */
         post: operations["create_booking_bookings__post"];
         delete?: never;
@@ -1759,7 +1759,9 @@ export interface operations {
     create_booking_bookings__post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };

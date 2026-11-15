@@ -348,3 +348,276 @@ async def test_create_booking_requires_service_id_or_title(tenant_fixture):
         assert res.json()["error"]["code"] == "validation_error"
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_create_booking_from_service_with_idempotency_key_and_replay(tenant_fixture):
+    ctx, _mock_query = tenant_fixture
+    service_id = "11111111-1111-4111-8111-111111111111"
+    row = {
+        "id": "b-idem-1",
+        "workspace_id": "ws-test-1",
+        "client_id": "c-1",
+        "service_id": service_id,
+        "title": "Corte + Barba",
+        "service_name_snapshot": "Corte + Barba",
+        "service_price_snapshot": 350.0,
+        "service_currency_snapshot": "MXN",
+        "service_duration_minutes_snapshot": 45,
+        "date": "2026-11-16T15:00:00Z",
+        "status": "confirmed",
+        "notes": "VIP",
+        "created_at": "2026-11-15T12:00:00Z",
+    }
+    rpc_query = MagicMock()
+    rpc_query.execute.return_value = MagicMock(data=[row])
+    ctx.db.rpc.return_value = rpc_query
+
+    payload = {
+        "client_id": "c-1",
+        "service_id": service_id,
+        "date": "2026-11-16T15:00:00Z",
+        "status": "confirmed",
+        "notes": "VIP",
+    }
+    different_payload = {
+        **payload,
+        "notes": "Different note",
+    }
+
+    app.dependency_overrides[get_tenant_context] = lambda: ctx
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as ac:
+            r1 = await ac.post(
+                "/bookings/",
+                headers={"Idempotency-Key": "  idem-svc-1  "},
+                json=payload,
+            )
+            r2 = await ac.post(
+                "/bookings/",
+                headers={"Idempotency-Key": "idem-svc-1"},
+                json=payload,
+            )
+            r3 = await ac.post(
+                "/bookings/",
+                headers={"Idempotency-Key": "idem-svc-1"},
+                json=different_payload,
+            )
+
+        assert r1.status_code == 201
+        assert r2.status_code == 201
+        assert r1.json()["data"]["id"] == "b-idem-1"
+        assert r2.json()["data"]["id"] == "b-idem-1"
+        assert r3.status_code == 201
+
+        assert ctx.db.rpc.call_count == 3
+        first_params = ctx.db.rpc.call_args_list[0].args[1]
+        second_params = ctx.db.rpc.call_args_list[1].args[1]
+        third_params = ctx.db.rpc.call_args_list[2].args[1]
+
+        assert first_params["p_idempotency_key"] == "idem-svc-1"
+        assert second_params["p_idempotency_key"] == "idem-svc-1"
+        assert isinstance(first_params["p_request_hash"], str)
+        assert len(first_params["p_request_hash"]) == 64
+        assert first_params["p_request_hash"] == second_params["p_request_hash"]
+        assert third_params["p_request_hash"] != first_params["p_request_hash"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_create_booking_from_service_idempotency_conflict_returns_409(tenant_fixture):
+    ctx, _mock_query = tenant_fixture
+    rpc_query = MagicMock()
+    rpc_query.execute.side_effect = Exception("22023: idempotency_key_conflict")
+    ctx.db.rpc.return_value = rpc_query
+
+    app.dependency_overrides[get_tenant_context] = lambda: ctx
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as ac:
+            res = await ac.post(
+                "/bookings/",
+                headers={"Idempotency-Key": "idem-conflict-1"},
+                json={
+                    "client_id": "c-1",
+                    "service_id": "11111111-1111-4111-8111-111111111111",
+                    "date": "2026-11-16T15:00:00Z",
+                },
+            )
+
+        assert res.status_code == 409
+        assert res.json()["error"]["code"] == "idempotency_key_conflict"
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_create_legacy_booking_with_idempotency_key_replays_and_detects_conflict(
+    tenant_fixture,
+):
+    ctx, mock_query = tenant_fixture
+    existing_row = {
+        "id": "b-legacy-1",
+        "workspace_id": "ws-test-1",
+        "client_id": "c-1",
+        "service_id": None,
+        "title": "Custom appointment",
+        "service_name_snapshot": None,
+        "service_price_snapshot": None,
+        "service_currency_snapshot": None,
+        "service_duration_minutes_snapshot": None,
+        "date": "2026-11-16T15:00:00+00:00",
+        "status": "pending",
+        "notes": None,
+        "created_at": "2026-11-15T12:00:00Z",
+        "idempotency_request_hash": None,  # filled dynamically below
+    }
+    captured_inserts: list[dict] = []
+
+    def insert_side_effect(record: dict):
+        captured_inserts.append(record)
+        existing_row["idempotency_request_hash"] = record["idempotency_request_hash"]
+        return mock_query
+
+    mock_query.insert.side_effect = insert_side_effect
+    mock_query.execute.side_effect = [
+        MagicMock(data=[]),  # Req 1 lookup: miss
+        MagicMock(data=[existing_row]),  # Req 1 insert
+        MagicMock(data=[existing_row]),  # Req 2 lookup: hit (matching hash)
+        MagicMock(data=[existing_row]),  # Req 3 lookup: hit (mismatched hash)
+    ]
+
+    payload = {
+        "client_id": "c-1",
+        "title": "Custom appointment",
+        "date": "2026-11-16T15:00:00Z",
+        "status": "pending",
+    }
+
+    app.dependency_overrides[get_tenant_context] = lambda: ctx
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as ac:
+            r1 = await ac.post(
+                "/bookings/",
+                headers={"Idempotency-Key": "legacy-key-1"},
+                json=payload,
+            )
+            r2 = await ac.post(
+                "/bookings/",
+                headers={"Idempotency-Key": "legacy-key-1"},
+                json=payload,
+            )
+            r3 = await ac.post(
+                "/bookings/",
+                headers={"Idempotency-Key": "legacy-key-1"},
+                json={**payload, "title": "Changed title"},
+            )
+
+        assert r1.status_code == 201
+        assert r2.status_code == 201
+        assert r1.json()["data"]["id"] == "b-legacy-1"
+        assert r2.json()["data"]["id"] == "b-legacy-1"
+        assert len(captured_inserts) == 1
+        assert captured_inserts[0]["idempotency_key"] == "legacy-key-1"
+        assert len(captured_inserts[0]["idempotency_request_hash"]) == 64
+
+        assert r3.status_code == 409
+        assert r3.json()["error"]["code"] == "idempotency_key_conflict"
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_create_legacy_booking_idempotency_race_23505_recovery(tenant_fixture):
+    ctx, mock_query = tenant_fixture
+    winning_row = {
+        "id": "b-race-1",
+        "workspace_id": "ws-test-1",
+        "client_id": "c-1",
+        "service_id": None,
+        "title": "Race booking",
+        "service_name_snapshot": None,
+        "service_price_snapshot": None,
+        "service_currency_snapshot": None,
+        "service_duration_minutes_snapshot": None,
+        "date": "2026-11-16T15:00:00+00:00",
+        "status": "pending",
+        "notes": None,
+        "created_at": "2026-11-15T12:00:00Z",
+        "idempotency_request_hash": None,
+    }
+
+    def insert_side_effect(record: dict):
+        winning_row["idempotency_request_hash"] = record["idempotency_request_hash"]
+        return mock_query
+
+    mock_query.insert.side_effect = insert_side_effect
+    mock_query.execute.side_effect = [
+        MagicMock(data=[]),  # Initial lookup misses
+        Exception("23505: duplicate key value violates unique constraint uq_bookings_workspace_idempotency_key"),
+        MagicMock(data=[winning_row]),  # Post-23505 lookup succeeds with matching hash
+        MagicMock(data=[]),  # Second scenario: initial lookup misses
+        Exception("23505: duplicate key value violates unique constraint uq_bookings_workspace_idempotency_key"),
+        MagicMock(data=[{**winning_row, "idempotency_request_hash": "0" * 64}]),  # Hash mismatch -> 409
+    ]
+
+    payload = {
+        "client_id": "c-1",
+        "title": "Race booking",
+        "date": "2026-11-16T15:00:00Z",
+        "status": "pending",
+    }
+
+    app.dependency_overrides[get_tenant_context] = lambda: ctx
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as ac:
+            r_match = await ac.post(
+                "/bookings/",
+                headers={"Idempotency-Key": "race-key-1"},
+                json=payload,
+            )
+            r_conflict = await ac.post(
+                "/bookings/",
+                headers={"Idempotency-Key": "race-key-2"},
+                json=payload,
+            )
+
+        assert r_match.status_code == 201
+        assert r_match.json()["data"]["id"] == "b-race-1"
+        assert r_conflict.status_code == 409
+        assert r_conflict.json()["error"]["code"] == "idempotency_key_conflict"
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_key", ["   ", "k" * 129])
+async def test_create_booking_rejects_invalid_idempotency_key(tenant_fixture, bad_key):
+    ctx, _mock_query = tenant_fixture
+    app.dependency_overrides[get_tenant_context] = lambda: ctx
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as ac:
+            res = await ac.post(
+                "/bookings/",
+                headers={"Idempotency-Key": bad_key},
+                json={
+                    "client_id": "c-1",
+                    "title": "Valid title",
+                    "date": "2026-11-16T15:00:00Z",
+                },
+            )
+
+        assert res.status_code == 422
+        assert res.json()["error"]["code"] == "validation_error"
+    finally:
+        app.dependency_overrides.clear()
