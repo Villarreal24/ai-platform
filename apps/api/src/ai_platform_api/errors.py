@@ -69,10 +69,13 @@ class ConflictException(AppException):
 
 class NotFoundException(AppException):
     def __init__(
-        self, message: str = "Resource not found", details: Any = None
+        self,
+        message: str = "Resource not found",
+        details: Any = None,
+        code: str = "not_found",
     ) -> None:
         super().__init__(
-            code="not_found",
+            code=code,
             message=message,
             status_code=status.HTTP_404_NOT_FOUND,
             details=details,

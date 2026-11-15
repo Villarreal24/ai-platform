@@ -112,3 +112,196 @@ async def test_create_booking(tenant_fixture):
         assert body["data"]["title"] == "Dental checkup"
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_create_booking_with_service_captures_immutable_snapshot(tenant_fixture):
+    ctx, mock_query = tenant_fixture
+    mock_query.limit.return_value = mock_query
+    service_id = "11111111-1111-4111-8111-111111111111"
+    mock_query.execute.side_effect = [
+        MagicMock(
+            data=[
+                {
+                    "id": service_id,
+                    "workspace_id": "ws-test-1",
+                    "name": "Corte + Barba",
+                    "description": "Servicio completo",
+                    "price": 350.0,
+                    "currency": "MXN",
+                    "duration_minutes": 45,
+                    "is_active": True,
+                    "deleted_at": None,
+                }
+            ]
+        ),
+        MagicMock(
+            data=[
+                {
+                    "id": "b-snap-1",
+                    "workspace_id": "ws-test-1",
+                    "client_id": "c-1",
+                    "service_id": service_id,
+                    "title": "Corte + Barba",
+                    "service_name_snapshot": "Corte + Barba",
+                    "service_price_snapshot": 350.0,
+                    "service_currency_snapshot": "MXN",
+                    "service_duration_minutes_snapshot": 45,
+                    "date": "2026-11-16T15:00:00Z",
+                    "status": "confirmed",
+                    "notes": None,
+                    "created_at": "2026-11-15T12:00:00Z",
+                }
+            ]
+        ),
+    ]
+
+    app.dependency_overrides[get_tenant_context] = lambda: ctx
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as ac:
+            response = await ac.post(
+                "/bookings/",
+                json={
+                    "client_id": "c-1",
+                    "service_id": service_id,
+                    "date": "2026-11-16T15:00:00Z",
+                    "status": "confirmed",
+                },
+            )
+
+        assert response.status_code == 201
+        data = response.json()["data"]
+        assert data["service_id"] == service_id
+        assert data["service_name_snapshot"] == "Corte + Barba"
+        assert data["service_price_snapshot"] == 350.0
+        assert data["service_currency_snapshot"] == "MXN"
+        assert data["service_duration_minutes_snapshot"] == 45
+        inserted = mock_query.insert.call_args.args[0]
+        assert inserted["service_price_snapshot"] == 350.0
+        assert inserted["service_duration_minutes_snapshot"] == 45
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_create_booking_rejects_retired_or_cross_business_service(tenant_fixture):
+    ctx, mock_query = tenant_fixture
+    mock_query.limit.return_value = mock_query
+    retired_id = "22222222-2222-4222-8222-222222222222"
+    other_ws_id = "33333333-3333-4333-8333-333333333333"
+    mock_query.execute.side_effect = [
+        MagicMock(
+            data=[
+                {
+                    "id": retired_id,
+                    "workspace_id": "ws-test-1",
+                    "name": "Paquete Retirado",
+                    "description": None,
+                    "price": 200.0,
+                    "currency": "MXN",
+                    "duration_minutes": 30,
+                    "is_active": False,
+                    "deleted_at": "2026-11-14T10:00:00Z",
+                }
+            ]
+        ),
+        MagicMock(data=[]),
+    ]
+
+    app.dependency_overrides[get_tenant_context] = lambda: ctx
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as ac:
+            r_retired = await ac.post(
+                "/bookings/",
+                json={
+                    "client_id": "c-1",
+                    "service_id": retired_id,
+                    "date": "2026-11-16T15:00:00Z",
+                },
+            )
+            r_other = await ac.post(
+                "/bookings/",
+                json={
+                    "client_id": "c-1",
+                    "service_id": other_ws_id,
+                    "date": "2026-11-16T15:00:00Z",
+                },
+            )
+
+        assert r_retired.status_code == 409
+        assert r_retired.json()["error"]["code"] == "service_unavailable"
+        assert r_other.status_code == 404
+        assert r_other.json()["error"]["code"] == "service_not_found"
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_bookings_preserve_snapshot_after_catalog_price_edit_and_retire(
+    tenant_fixture,
+):
+    ctx, mock_query = tenant_fixture
+    mock_query.limit.return_value = mock_query
+    service_id = "11111111-1111-4111-8111-111111111111"
+    mock_query.execute.return_value = MagicMock(
+        data=[
+            {
+                "id": "b-hist-1",
+                "workspace_id": "ws-test-1",
+                "client_id": "c-1",
+                "service_id": service_id,
+                "title": "Corte Clasico",
+                "service_name_snapshot": "Corte Clasico",
+                "service_price_snapshot": 250.0,
+                "service_currency_snapshot": "MXN",
+                "service_duration_minutes_snapshot": 30,
+                "date": "2026-11-16T15:00:00Z",
+                "status": "completed",
+                "notes": None,
+                "created_at": "2026-11-15T10:00:00Z",
+                "clients": {"name": "Luis"},
+            }
+        ]
+    )
+
+    app.dependency_overrides[get_tenant_context] = lambda: ctx
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as ac:
+            res = await ac.get("/bookings/")
+
+        assert res.status_code == 200
+        booking = res.json()["data"][0]
+        assert booking["service_price_snapshot"] == 250.0
+        assert booking["service_duration_minutes_snapshot"] == 30
+        assert booking["service_name_snapshot"] == "Corte Clasico"
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_create_booking_requires_service_id_or_title(tenant_fixture):
+    ctx, _mock_query = tenant_fixture
+    app.dependency_overrides[get_tenant_context] = lambda: ctx
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as ac:
+            res = await ac.post(
+                "/bookings/",
+                json={
+                    "client_id": "c-1",
+                    "title": "   ",
+                    "date": "2026-11-16T15:00:00Z",
+                },
+            )
+
+        assert res.status_code == 422
+        assert res.json()["error"]["code"] == "validation_error"
+    finally:
+        app.dependency_overrides.clear()
