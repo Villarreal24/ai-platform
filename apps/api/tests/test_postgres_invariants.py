@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import time
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 import pytest
 
@@ -220,6 +221,51 @@ def _run_with_docker_postgres(sql_scripts: list[tuple[str, str]]) -> str:
         )
 
 
+def _run_with_disposable_database(
+    psql_bin: str, test_db_url: str, sql_scripts: list[tuple[str, str]]
+) -> str:
+    parts = urlsplit(test_db_url)
+    assert parts.scheme in {"postgres", "postgresql"}, (
+        "TEST_DATABASE_URL must use postgres:// or postgresql:// URI so tests run "
+        "in an isolated disposable database"
+    )
+    temp_db = f"b02_invariants_{os.getpid()}_{time.monotonic_ns()}"
+    isolated_url = urlunsplit(
+        (parts.scheme, parts.netloc, f"/{temp_db}", parts.query, parts.fragment)
+    )
+
+    subprocess.run(
+        [psql_bin, test_db_url, "-v", "ON_ERROR_STOP=1", "-c", f'CREATE DATABASE "{temp_db}";'],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    try:
+        return _run_psql_sequence(
+            [psql_bin, isolated_url, "-v", "ON_ERROR_STOP=1"],
+            sql_scripts,
+        )
+    finally:
+        subprocess.run(
+            [
+                psql_bin,
+                test_db_url,
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-c",
+                (
+                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                    f"WHERE datname = '{temp_db}' AND pid <> pg_backend_pid();"
+                ),
+                "-c",
+                f'DROP DATABASE IF EXISTS "{temp_db}";',
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+
 def test_migrations_and_b02_invariants_pass_on_real_postgres():
     """Verify migrations 001..006, RLS policies, triggers, RPC snapshots, and idempotency."""
     migration_files = sorted(MIGRATIONS_DIR.glob("*.sql"))
@@ -233,9 +279,8 @@ def test_migrations_and_b02_invariants_pass_on_real_postgres():
     test_db_url = os.environ.get("TEST_DATABASE_URL")
     psql_bin = shutil.which("psql")
     if test_db_url and psql_bin:
-        combined_output = _run_psql_sequence(
-            [psql_bin, test_db_url, "-v", "ON_ERROR_STOP=1"],
-            sql_scripts,
+        combined_output = _run_with_disposable_database(
+            psql_bin, test_db_url, sql_scripts
         )
     else:
         docker_bin = shutil.which("docker")
