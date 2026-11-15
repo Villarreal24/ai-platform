@@ -27,7 +27,7 @@
 #
 # Set GGA_PROVIDER in your shell to override per-run:
 #   GGA_PROVIDER=claude git push
-PROVIDER="github:gpt-4o-mini"
+PROVIDER="codex"
 
 # File containing the code review rules (the 5 GGA pillars + commit hygiene).
 # This file is the CANONICAL 4R rules. App-specific overrides are appended
