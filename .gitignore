@@ -72,3 +72,4 @@ pnpm-debug.log*
 .vercel
 # Local AI runtime state
 .atl/
+.gga-rules.md

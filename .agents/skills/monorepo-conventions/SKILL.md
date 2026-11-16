@@ -47,13 +47,13 @@ Activate when the task is one of:
 | Add a shared Python library | `packages/<name>/pyproject.toml`; consider adding to root `pyproject.toml` workspace members |
 | Add a new app's engineering standards | `apps/<app>/AGENTS.md` as a STACK OVERRIDE of the root `/AGENTS.md`; never redefine the 5 pillars there |
 | Add a new cross-tool discovery file | A pointer at the repo root that loads `/AGENTS.md` (e.g. `CLAUDE.md`, `GEMINI.md`, `.cursorrules`) |
-| Configure the 4R provider for the repo | Set the GitHub repo variable `vars.GGA_PROVIDER` (`claude\|gpt\|minimax\|kimi-k\|deepseek`) — defaults to `minimax` |
+| Configure the 4R provider for the repo | Set the GitHub repo variable `vars.GGA_PROVIDER` (`codex\|claude\|gpt\|kimi-k\|github:<model>`) — defaults to `codex` (`gpt-6-luna`) |
 
 ## Execution Steps
 
 1. Identify whether the task is FE, BE, or monorepo-wide. The directory you are in is the answer.
-2. For FE work, also load `apps/web/.agents/skills/nextjs-16-react-19/SKILL.md` and `chakra-ui-v3/SKILL.md`.
-3. For BE work, load `apps/api/.agents/skills/fastapi-patterns/SKILL.md` and `uv-workspace/SKILL.md`.
+2. For FE work, also load `apps/web/.agents/skills/nextjs-16-react-19/SKILL.md`, `vercel-react-best-practices/SKILL.md`, `nextjs-dal-security/SKILL.md`, and `tailwind-v4-design-system/SKILL.md`.
+3. For BE work, load `apps/api/.agents/skills/fastapi-patterns/SKILL.md`, `fastapi-owasp-security/SKILL.md`, and `uv-workspace/SKILL.md`.
 4. For cross-app work (e.g., adding an endpoint and consuming it from the FE), load `api-contract-codegen/SKILL.md`.
 5. Run commands from the monorepo root when orchestration matters (`bun run test:web`, `bun run dev:api`), or from inside `apps/<app>/` for app-specific work.
 6. After structural changes, refresh the skill registry: `gentle-ai skill-registry refresh --force` (only updates user-level skills; project skills live in their own `.agents/skills/` trees).

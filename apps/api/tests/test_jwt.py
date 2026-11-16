@@ -3,9 +3,9 @@
 import time
 from unittest.mock import MagicMock, patch
 
-from cryptography.hazmat.primitives.asymmetric import ec
 import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials
 

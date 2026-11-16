@@ -1,17 +1,17 @@
 ---
 name: gga-pillars-enforcer
-description: "Trigger: gga, FE pillar check, nextjs boundary, chakra token, supabase client boundary, ts strict, vitest coverage, tdd FE. Apply FE-specific overrides for the 4R (5 GGA pillars) framework on apps/web code."
+description: "Trigger: gga, FE pillar check, nextjs boundary, tailwind token, supabase client boundary, ts strict, vitest coverage, tdd FE. Apply FE-specific overrides for the 4R (5 GGA pillars) framework on apps/web code."
 license: Apache-2.0
 metadata:
   author: "Villarreal24"
-  version: "2.0"
+  version: "2.1"
 ---
 
 ## Activation Contract
 
 Use this skill when reviewing or writing code in `apps/web/` and you need an FE-specific check on top of the global 4R framework.
 
-The 5 GGA pillars are defined authoritatively in `/AGENTS.md` at the repo root. The procedural wrapper is `.agents/skills/4r-review/SKILL.md`. This skill **adds only** the FE-specific decision gates for the Next.js 16 + React 19 + Chakra UI v3 + Supabase stack. It does NOT redefine the pillars.
+The 5 GGA pillars are defined authoritatively in `/AGENTS.md` at the repo root. The procedural wrapper is `.agents/skills/4r-review/SKILL.md`. This skill **adds only** the FE-specific decision gates for the Next.js 16 + React 19 + Tailwind CSS v4 + Radix UI + Supabase stack. It does NOT redefine the pillars.
 
 Activate when the task is one of:
 
@@ -63,19 +63,19 @@ Activate when the task is one of:
 
 ### Pillar 4 — Architecture (FE refinement)
 
-- **Default to React Server Components.** Add `"use client"` only at the leaf that needs browser hooks, event handlers, or Chakra interactive primitives.
+- **Default to React Server Components.** Add `"use client"` only at the leaf that needs browser hooks, event handlers, or interactive Radix UI primitives.
 - **Presentational vs Container split:**
   - `src/components/ui/` and `src/components/layout/` are presentational. No data fetching, no business logic.
   - Data and mutations live in `src/shared/services/` or Route Handlers.
-- **No cascading `useEffect` mounting logic.** Use `useSyncExternalStore` for client-only state.
-- **Chakra UI v3.** System components and theme tokens only. No raw hex when a token exists.
+- **No cascading `useEffect` mounting logic or derived state in `useEffect`.** Use `useSyncExternalStore` for client-only state, and compute derived values inline during render.
+- **Tailwind CSS v4 `@theme inline` tokens (`tailwind-v4-design-system`).** Use tokens defined in `src/app/globals.css` (`bg-surface-*`, `text-text-*`, `brand-*`, `border-surface-border`, and semantic aliases) + `clsx`/`tailwind-merge`. No raw hex when a token exists.
 - **No cross-app imports.** Never `import` anything from `apps/api/`. The API contract is consumed via generated types in `src/shared/api/types.ts`.
 
 ### Pillar 5 — Reliability (FE refinement)
 
 - New domain services, helper utilities, and calculations in `src/shared/` ship with `*.test.ts`.
 - E2E smoke coverage for new top-level routes in `src/app/**/page.tsx`. Pattern: `e2e/<route>.spec.ts`.
-- Coverage ≥ 70% across statements, branches, functions, and lines (enforced by `apps/web/vitest.config.mts`).
+- **Coverage ≥ 90%** across statements, branches, functions, and lines (enforced by `apps/web/vitest.config.mts` and `apps/web/openspec/config.yaml`).
 - Tests verify behavior and contracts, not implementation details.
 
 ### Pillar 6 — Commit & Workflow Hygiene

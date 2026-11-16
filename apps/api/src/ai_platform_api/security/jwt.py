@@ -1,13 +1,13 @@
 """JWT verification for Supabase Auth — supporting JWKS (ES256/RS256) & HS256."""
 
-from functools import lru_cache
 import logging
+from functools import lru_cache
 from typing import Annotated, Any
 
 import jwt
-from jwt import PyJWKClient, PyJWKClientError
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jwt import PyJWKClient, PyJWKClientError
 
 from ai_platform_api.config import settings
 

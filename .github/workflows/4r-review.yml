@@ -6,6 +6,22 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      provider:
+        description: "GGA provider override"
+        required: false
+        default: "codex"
+        type: choice
+        options:
+          - codex
+          - github:gpt-4o-mini
+          - github:gpt-4o
+          - github:Phi-3-medium
+          - github:deepseek-r1
+          - claude
+          - gpt
+          - kimi-k
+          - deepseek
 
 concurrency:
   group: 4r-review-${{ github.event.pull_request.number || github.ref }}
@@ -18,7 +34,7 @@ permissions:
 
 jobs:
   review:
-    name: 4R review (provider: ${{ vars.GGA_PROVIDER || 'minimax' }})
+    name: 4R review (provider: ${{ vars.GGA_PROVIDER || 'codex' }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -26,8 +42,8 @@ jobs:
       # Provider resolution priority:
       #   1. workflow-level vars.GGA_PROVIDER (set in GitHub repo settings)
       #   2. workflow_dispatch input
-      #   3. default "minimax"
-      GGA_PROVIDER: ${{ vars.GGA_PROVIDER || inputs.provider || 'minimax' }}
+      #   3. default "codex" (uses model="gpt-6-luna")
+      GGA_PROVIDER: ${{ vars.GGA_PROVIDER || inputs.provider || 'codex' }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
 
@@ -43,21 +59,22 @@ jobs:
         id: resolve-key
         run: |
           case "$GGA_PROVIDER" in
-            github:*)
+            github:gpt-4o-mini|github:gpt-4o|github:Phi-3-medium|github:deepseek-r1)
               # GitHub Models: token is auto-injected by the runner.
               # No secret to look up; no rate-limit key required for the
               # default free-tier models. The runner's $GITHUB_TOKEN is
               # already in scope for every step.
               echo "key_name=GITHUB_TOKEN" >> "$GITHUB_OUTPUT"
+              exit 0
               ;;
+            codex)      KEY_NAME="OPENAI_API_KEY" ;;
             claude)     KEY_NAME="ANTHROPIC_API_KEY" ;;
-            gpt)        KEY_NAME="OPENAI_API_KEY" ;;  # direct OpenAI (paid); prefer github:gpt-4o-mini
-            minimax)    KEY_NAME="MINIMAX_API_KEY" ;;
+            gpt)        KEY_NAME="OPENAI_API_KEY" ;;
             kimi-k)     KEY_NAME="MOONSHOT_API_KEY" ;;
             deepseek)   KEY_NAME="DEEPSEEK_API_KEY" ;;
             *)
               echo "Unknown provider: $GGA_PROVIDER" >&2
-              echo "Supported: github:<model> | claude | gpt | minimax | kimi-k | deepseek" >&2
+              echo "Supported: codex | github:gpt-4o-mini | github:gpt-4o | github:Phi-3-medium | github:deepseek-r1 | claude | gpt | kimi-k | deepseek" >&2
               exit 1
               ;;
           esac
@@ -66,6 +83,10 @@ jobs:
       - name: Verify provider API key is present
         env:
           KEY_NAME: ${{ steps.resolve-key.outputs.key_name }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MOONSHOT_API_KEY: ${{ secrets.MOONSHOT_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
           # GITHUB_TOKEN is auto-injected by the runner; skip the check for it.
           # For paid providers, the secret must be configured in repo Settings.
@@ -80,6 +101,16 @@ jobs:
           fi
           echo "Provider '$GGA_PROVIDER' has its API key configured."
 
+      - name: Configure Codex CLI (gpt-6-luna) when provider is codex
+        if: env.GGA_PROVIDER == 'codex'
+        run: |
+          npm install -g @openai/codex
+          mkdir -p "$HOME/.codex"
+          cat > "$HOME/.codex/config.toml" <<'EOF'
+          model = "gpt-6-luna"
+          model_reasoning_effort = "medium"
+          EOF
+
       - name: Install gga
         run: |
           # Pin the install path. Update deliberately when bumping.
@@ -88,8 +119,18 @@ jobs:
           chmod +x /usr/local/bin/gga
           gga version
 
+      - name: Compile 4R, stack overrides, and skills bundle (.gga-rules.md)
+        run: |
+          chmod +x ./scripts/build-gga-rules.sh
+          ./scripts/build-gga-rules.sh all
+
       - name: Run 4R review on the full PR diff
         id: review
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MOONSHOT_API_KEY: ${{ secrets.MOONSHOT_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
           set +e
           gga run --pr-mode --diff-only --no-cache 2>&1 | tee /tmp/gga-output.txt
