@@ -6,10 +6,10 @@ from uuid import UUID
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from main import app
 
 from ai_platform_api.security.admin import AdminContext, get_admin_context
 from ai_platform_api.security.jwt import AuthenticatedUser, get_current_user
-from main import app
 
 
 class FakeTableQuery:

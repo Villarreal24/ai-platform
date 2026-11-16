@@ -35,7 +35,32 @@ pythonpath = ["src", "."]
 [tool.coverage.run]
 source = ["src/ai_platform_api", "main.py"]
 omit = ["tests/*"]
+branch = true
 
 [tool.coverage.report]
 fail_under = 90
 show_missing = true
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",     # pycodestyle errors
+    "F",     # pyflakes
+    "I",     # isort
+    "UP",    # pyupgrade (Python 3.14+)
+    "B",     # flake8-bugbear
+    "SIM",   # flake8-simplify
+    "RUF",   # ruff-specific rules
+    "S",     # flake8-bandit security checks
+    "ASYNC", # flake8-async (event loop protection)
+    "FAST",  # FastAPI specific rules
+    "PT",    # flake8-pytest-style
+]
+
+[tool.ruff.lint.per-file-ignores]
+"src/ai_platform_api/config.py" = ["S105"]
+"tests/**/*.py" = ["S101", "S105", "S106", "S603", "S607", "S608"]
