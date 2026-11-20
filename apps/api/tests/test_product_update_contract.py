@@ -1,8 +1,8 @@
 import pytest
+from main import app
 from pydantic import ValidationError
 
 from ai_platform_api.schemas.product import ProductUpdate
-from main import app
 
 
 def test_update_openapi_nullability_matches_runtime() -> None:

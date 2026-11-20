@@ -17,7 +17,7 @@ describe("apiFetch client", () => {
       auth: {
         getSession: vi.fn().mockResolvedValueOnce({ data: { session: null } }),
       },
-    } as unknown as ReturnType<typeof createClient>);
+    } as unknown as Awaited<ReturnType<typeof createClient>>);
 
     const res = await apiFetch("/test");
     expect(res.ok).toBe(false);
@@ -48,7 +48,7 @@ describe("apiFetch client", () => {
           data: { session: { access_token: "mock-jwt-token" } },
         }),
       },
-    } as unknown as ReturnType<typeof createClient>);
+    } as unknown as Awaited<ReturnType<typeof createClient>>);
 
     const mockFetch = vi.fn().mockResolvedValueOnce({
       ok: true,
@@ -82,7 +82,7 @@ describe("apiFetch client", () => {
           data: { session: { access_token: "mock-jwt-token" } },
         }),
       },
-    } as unknown as ReturnType<typeof createClient>);
+    } as unknown as Awaited<ReturnType<typeof createClient>>);
 
     const mockFetch = vi.fn().mockResolvedValueOnce({
       ok: false,
@@ -110,7 +110,7 @@ describe("apiFetch client", () => {
           data: { session: { access_token: "mock-jwt-token" } },
         }),
       },
-    } as unknown as ReturnType<typeof createClient>);
+    } as unknown as Awaited<ReturnType<typeof createClient>>);
 
     const mockFetch = vi.fn().mockResolvedValueOnce({
       ok: false,
