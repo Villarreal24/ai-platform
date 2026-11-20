@@ -5,6 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from main import app
 from postgrest.exceptions import APIError
 
 from ai_platform_api.config import settings
@@ -12,7 +13,6 @@ from ai_platform_api.schemas.product import ProductCreate
 from ai_platform_api.security.dependencies import TenantContext, get_tenant_context
 from ai_platform_api.security.jwt import AuthenticatedUser
 from ai_platform_api.services.product_catalog import create_product
-from main import app
 
 
 def test_product_openapi_documents_error_envelopes() -> None:
@@ -151,6 +151,47 @@ async def test_product_create_passes_key_and_normalized_payload_to_atomic_operat
     assert params["p_workspace_id"] == "workspace-1"
     assert params["p_payload"]["name"] == "Shampoo"
     assert params["p_payload"]["currency"] == "MXN"
+
+
+@pytest.mark.asyncio
+async def test_product_create_and_patch_validate_normalized_lengths(
+    catalog_context: CatalogContext,
+) -> None:
+    ctx, query = catalog_context
+    canonical = {"name": "n" * 120, "description": "d" * 1000, "currency": "MXN"}
+    padded = {field: f" {value} " for field, value in canonical.items()}
+    product_id = "11111111-1111-4111-8111-111111111111"
+    row = {
+        "id": product_id,
+        "workspace_id": ctx.workspace_id,
+        **canonical,
+        "price": 1,
+        "is_active": True,
+    }
+    ctx.db.rpc.return_value.execute.return_value.data = row
+    query.execute.return_value.data = [row]
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        created = await client.post(
+            "/products/",
+            headers={"Idempotency-Key": "padded-boundary"},
+            json={**padded, "price": 1},
+        )
+        updated = await client.patch(f"/products/{product_id}", json=padded)
+    assert (created.status_code, updated.status_code) == (201, 200)
+    for response in (created, updated):
+        assert response.json()["ok"] is True
+        assert {field: response.json()["data"][field] for field in canonical} == canonical
+    ctx.db.rpc.assert_called_once_with(
+        "create_product_idempotent",
+        {
+            "p_workspace_id": ctx.workspace_id,
+            "p_key": "padded-boundary",
+            "p_payload": {**canonical, "price": 1, "is_active": True},
+        },
+    )
+    query.update.assert_called_once_with(canonical)
 
 
 @pytest.mark.asyncio

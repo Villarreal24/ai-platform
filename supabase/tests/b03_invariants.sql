@@ -335,6 +335,16 @@ BEGIN
     EXCEPTION WHEN check_violation THEN NULL;
     END;
   END LOOP;
+  result := public.create_product_idempotent(
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1', 'normalized-length-boundary',
+    payload || jsonb_build_object('name', ' ' || repeat('n', 120) || ' ',
+                                 'description', ' ' || repeat('d', 1000) || ' ',
+                                 'currency', ' MXN '));
+  IF result->>'name' IS DISTINCT FROM repeat('n', 120)
+     OR result->>'description' IS DISTINCT FROM repeat('d', 1000)
+     OR result->>'currency' IS DISTINCT FROM 'MXN' THEN
+    RAISE EXCEPTION 'RPC did not validate lengths after normalization';
+  END IF;
   -- These invisible characters are NOT Python whitespace; do not over-trim.
   FOREACH codepoint IN ARRAY ARRAY[6158,8203,65279] LOOP
     candidate := chr(codepoint) || 'Oil' || chr(codepoint);

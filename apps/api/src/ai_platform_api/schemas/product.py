@@ -12,6 +12,10 @@ from ai_platform_api.schemas.service import (
 from ai_platform_api.schemas.workspace import normalize_currency_code
 
 
+def _strip_product_text(value: object) -> object:
+    return value.strip() if isinstance(value, str) else value
+
+
 def clean_name(value: str) -> str:
     """Normalize a product's display name."""
     value = value.strip()
@@ -53,6 +57,9 @@ class ProductCreate(BaseModel):
         default=True, description="Whether the product is active", examples=[True]
     )
 
+    _strip_text = field_validator("name", "description", "currency", mode="before")(
+        _strip_product_text
+    )
     _name = field_validator("name")(clean_name)
     _description = field_validator("description")(_clean_description)
     _price = field_validator("price", mode="before")(_validate_non_negative_price)
@@ -102,6 +109,10 @@ class ProductUpdate(BaseModel):
     )
     is_active: bool | SkipJsonSchema[None] = Field(
         default=None, description="Updated product activity status", examples=[True]
+    )
+
+    _strip_text = field_validator("name", "description", "currency", mode="before")(
+        _strip_product_text
     )
 
     @field_validator("name")
