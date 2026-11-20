@@ -148,6 +148,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/products/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Workspace Products
+         * @description List workspace product facts, including inactive products for management.
+         */
+        get: operations["list_workspace_products_products__get"];
+        put?: never;
+        /**
+         * Create Workspace Product
+         * @description Create an informational product.
+         */
+        post: operations["create_workspace_product_products__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Workspace Product
+         * @description Edit or deactivate a product without deleting it.
+         */
+        patch: operations["update_workspace_product_products__product_id__patch"];
+        trace?: never;
+    };
     "/bookings/": {
         parameters: {
             query?: never;
@@ -581,6 +625,17 @@ export interface components {
             error?: components["schemas"]["ErrorPayload"] | null;
             meta?: components["schemas"]["ApiMeta"] | null;
         };
+        /** ApiResponse[ProductResponse] */
+        ApiResponse_ProductResponse_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            data?: components["schemas"]["ProductResponse"] | null;
+            error?: components["schemas"]["ErrorPayload"] | null;
+            meta?: components["schemas"]["ApiMeta"] | null;
+        };
         /** ApiResponse[ServiceResponse] */
         ApiResponse_ServiceResponse_: {
             /**
@@ -683,6 +738,18 @@ export interface components {
             ok: boolean;
             /** Data */
             data?: components["schemas"]["PaymentResponse"][] | null;
+            error?: components["schemas"]["ErrorPayload"] | null;
+            meta?: components["schemas"]["ApiMeta"] | null;
+        };
+        /** ApiResponse[list[ProductResponse]] */
+        ApiResponse_list_ProductResponse__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Data */
+            data?: components["schemas"]["ProductResponse"][] | null;
             error?: components["schemas"]["ErrorPayload"] | null;
             meta?: components["schemas"]["ApiMeta"] | null;
         };
@@ -1007,6 +1074,103 @@ export interface components {
              * @default 0
              */
             total_ai_interactions: number;
+        };
+        /**
+         * ProductCreate
+         * @description New workspace-owned informational product.
+         */
+        ProductCreate: {
+            /**
+             * Name
+             * @description Product display name
+             * @example Hair oil
+             */
+            name: string;
+            /**
+             * Description
+             * @description Optional product description
+             * @example Nourishing hair oil
+             */
+            description?: string | null;
+            /**
+             * Price
+             * @description Non-negative product price
+             * @example 25
+             */
+            price: number;
+            /**
+             * Currency
+             * @description Three-letter currency code
+             * @example MXN
+             */
+            currency: string;
+            /**
+             * Is Active
+             * @description Whether the product is active
+             * @default true
+             * @example true
+             */
+            is_active: boolean;
+        };
+        /**
+         * ProductResponse
+         * @description Informational product belonging to a workspace.
+         */
+        ProductResponse: {
+            /** Id */
+            id: string;
+            /** Workspace Id */
+            workspace_id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
+            /** Price */
+            price: number;
+            /** Currency */
+            currency: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Created At */
+            created_at?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /**
+         * ProductUpdate
+         * @description Partial product edit; explicit null only clears the description.
+         */
+        ProductUpdate: {
+            /**
+             * Name
+             * @description Updated product display name
+             * @example Hair oil
+             */
+            name?: string;
+            /**
+             * Description
+             * @description Updated description; null clears it
+             * @example Nourishing hair oil
+             */
+            description?: string | null;
+            /**
+             * Price
+             * @description Updated non-negative product price
+             * @example 25
+             */
+            price?: number;
+            /**
+             * Currency
+             * @description Updated three-letter currency code
+             * @example MXN
+             */
+            currency?: string;
+            /**
+             * Is Active
+             * @description Updated product activity status
+             * @example true
+             */
+            is_active?: boolean;
         };
         /**
          * ServiceCreate
@@ -1732,6 +1896,180 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_workspace_products_products__get: {
+        parameters: {
+            query?: {
+                /** @description Only return active product facts */
+                active_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_list_ProductResponse__"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    create_workspace_product_products__post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ProductResponse_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    update_workspace_product_products__product_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ProductResponse_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
         };
