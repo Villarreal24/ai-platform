@@ -345,6 +345,24 @@ BEGIN
      OR result->>'currency' IS DISTINCT FROM 'MXN' THEN
     RAISE EXCEPTION 'RPC did not validate lengths after normalization';
   END IF;
+  FOREACH codepoint IN ARRAY ARRAY[28,29,30,31] LOOP
+    BEGIN
+      PERFORM public.create_product_idempotent(
+        'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+        'bad' || chr(codepoint) || 'key', payload);
+      RAISE EXCEPTION 'C0 key accepted: %', codepoint;
+    EXCEPTION WHEN check_violation THEN
+      IF SQLERRM <> 'invalid idempotency key' THEN RAISE; END IF;
+    END;
+    EXECUTE 'RESET ROLE';
+    IF EXISTS (
+      SELECT 1 FROM public.product_create_receipts
+      WHERE idempotency_key = 'bad' || chr(codepoint) || 'key'
+    ) THEN
+      RAISE EXCEPTION 'invalid C0 key left a receipt';
+    END IF;
+    EXECUTE 'SET LOCAL ROLE authenticated';
+  END LOOP;
   -- These invisible characters are NOT Python whitespace; do not over-trim.
   FOREACH codepoint IN ARRAY ARRAY[6158,8203,65279] LOOP
     candidate := chr(codepoint) || 'Oil' || chr(codepoint);
@@ -359,6 +377,29 @@ BEGIN
 END $$;
 
 -- B03 CASE: acl
+DO $$
+DECLARE
+  helper OID := to_regprocedure('public.b03_has_product_access(uuid,boolean)');
+BEGIN
+  IF helper IS NULL OR NOT EXISTS (
+    SELECT 1 FROM pg_proc
+    WHERE oid = helper AND prosecdef AND proconfig = ARRAY['search_path=""']
+  ) THEN
+    RAISE EXCEPTION 'B03 RLS requires a SECURITY DEFINER helper with an empty search path';
+  END IF;
+  IF has_function_privilege('anon', helper, 'EXECUTE')
+     OR has_function_privilege('service_role', helper, 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', helper, 'EXECUTE') THEN
+    RAISE EXCEPTION 'B03 RLS helper has incorrect EXECUTE privileges';
+  END IF;
+  IF (SELECT count(*) FROM pg_policies
+      WHERE schemaname = 'public' AND tablename = 'products'
+        AND concat_ws(' ', qual, with_check) LIKE '%b03_has_product_access%'
+        AND concat_ws(' ', qual, with_check) NOT LIKE '%workspace_members%') <> 3 THEN
+    RAISE EXCEPTION 'B03 product policies must delegate membership lookup';
+  END IF;
+END $$;
+
 DO $$
 DECLARE
   relation_name TEXT;

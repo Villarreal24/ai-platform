@@ -6,6 +6,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+
 import test_postgres_invariants as postgres_runner
 from test_postgres_invariants import (
     MIGRATIONS_DIR,
@@ -143,7 +144,8 @@ def _assert_concurrent_same_key(base_cmd: list[str]) -> None:
         finally:
             if blocker.poll() is None:
                 blocker.communicate(input="ROLLBACK;\n", timeout=20)
-    assert responses[0] and responses[0] == responses[1]
+    assert responses[0]
+    assert responses[0] == responses[1]
     assert (
         invoke("""
         SELECT
