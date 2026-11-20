@@ -21,7 +21,7 @@ Activate when the task is one of:
 ## Hard Rules
 
 - **This is NOT the Next.js you know.** APIs, conventions, and file structure may differ from training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
-- **Default to React Server Components (RSC).** Add `"use client"` only at leaf boundaries where browser hooks, event handlers, or Chakra interactive primitives are strictly required.
+- **Default to React Server Components (RSC).** Add `"use client"` only at leaf boundaries where browser hooks, event handlers, or interactive UI primitives are strictly required.
 - **No cascading renders from `useEffect` mounting state.** Use `useSyncExternalStore` or SSR-stable formatters for any value that depends on the client clock, locale, or window.
 - **No `setState` in `useEffect` for "did I mount" checks.** This causes hydration mismatches. Compute SSR-stable values or gate with `useSyncExternalStore`.
 - **TypeScript strict mode is on.** No `any`. Use `unknown` with type guards, generics, or discriminated unions.
