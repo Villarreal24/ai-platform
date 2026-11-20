@@ -24,8 +24,28 @@ uv run fastapi dev main.py
 
 - `GET /docs` — Swagger UI
 - `GET /openapi.json` — OpenAPI schema (source of truth for the frontend's generated TS types)
-- `GET /` — health check
+- `GET /` — redirects to `/docs`
+- `GET /health/` — health check
 - `GET /items/{item_id}` — example endpoint
+- `GET /products/` — workspace product catalog; use `?active_only=true` for active facts
+- `POST /products/` and `PATCH /products/{product_id}` — owner/admin catalog management
+
+Product creation requires an `Idempotency-Key` header (1–128 non-whitespace characters).
+Within a workspace, retrying the same normalized payload with the same key
+returns the original creation response, even after later product edits.
+Reusing the key with a different payload returns `409 idempotency_key_conflict`.
+The retry window defaults to 30 days and is configurable by a database
+administrator in `product_idempotency_settings`; an expired key can create a
+new product. Expired receipts are removed when that key is next used, or when
+the workspace is deleted. This guarantee covers API/RPC creation, not privileged
+or explicitly authorized direct table writes. Product text normalization matches
+Python's whitespace set; direct table writes must already contain normalized
+names/descriptions. Migrations `007` then `008` define explicit table/function
+privileges in addition to workspace RLS, including denial of anonymous RPC execution.
+
+Products are informational only. Deactivation preserves their identity; the
+catalog does not implement product sales, reservations, or stock guarantees.
+Conversational integration is tracked separately as D04.
 
 ## Structure
 

@@ -14,6 +14,7 @@ from ai_platform_api.routers import (
     health,
     integrations,
     payments,
+    products,
     services,
     webhooks,
     workspaces,
@@ -55,6 +56,7 @@ app.include_router(health.router)
 # Mount Tier 1 routers (tenant / RLS enforced)
 app.include_router(workspaces.router)
 app.include_router(services.router)
+app.include_router(products.router)
 app.include_router(bookings.router)
 app.include_router(clients.router)
 app.include_router(ai_events.router)
