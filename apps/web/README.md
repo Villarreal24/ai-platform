@@ -32,7 +32,23 @@ The current implementation uses structured mock data alongside API endpoints bac
 - **Dashboard Overview:** KPI metrics and operational activity panels
 - **Bookings Management:** Interactive bookings table with status indicators and AI assistance tracking
 - **Clients & AI Activity:** Client rosters and real-time AI signal feeds
-- **Design System:** Reusable app shell with theme-driven tokens and Chakra UI 3 semantic colors
+- **Product Catalog:** Workspace-scoped informational products with owner/admin management
+
+  Unconfirmed product creations retain a workspace-scoped retry key in the
+  current browser tab's session storage, including across reloads. Only a
+  hash of the submitted payload is stored with the key. Closing the tab
+  removes this protection; a new tab or browser cannot recover the attempt.
+  If browser storage is unavailable, creation is blocked rather than sent
+  without a recoverable key. After a reload/remount, submitting a matching
+  unresolved payload requires **Recover previous creation** before replaying
+  its original key; it never silently acts as a new creation. This also covers
+  confirmed saves whose completion marker and key removal both failed. Recovery
+  remains bounded by the server's configurable receipt retention window.
+  Create/edit fields use Python `str.strip` whitespace semantics before validation
+  and serialization; creation retry hashes use that exact serialized body.
+  Interior text and U+FEFF/U+200B are preserved, empty descriptions become `null`,
+  and currency codes are uppercased.
+- **Design System:** Reusable app shell with Tailwind CSS tokens and shadcn/ui components
 - **API & Mock Layer:** Centralized service layer that mirrors production API contracts with graceful offline fallbacks
 
 ---
@@ -40,10 +56,10 @@ The current implementation uses structured mock data alongside API endpoints bac
 ## Tech Stack
 
 - **Framework:** Next.js 16 (App Router with React Server Components)
-- **UI & Components:** React 19 + Chakra UI 3
+- **UI & Components:** React 19 + shadcn/ui
 - **Language:** TypeScript 5 (Strict Mode, Zero `any`)
 - **Icons:** Lucide React
-- **Styling:** Chakra UI theming + Tailwind CSS 4 + PostCSS
+- **Styling:** Tailwind CSS 4 design tokens + PostCSS
 - **Unit & Integration Testing:** Vitest + React Testing Library + jsdom
 - **End-to-End Testing:** Playwright (Chromium, Firefox, WebKit)
 - **Code Quality & Pre-Commit Hooks:** Gentleman Guardian Angel (GGA) + ESLint
@@ -184,7 +200,7 @@ Unit tests focus on domain logic, data services, utilities, and isolated UI comp
 - **Configuration:** [`vitest.config.mts`](./vitest.config.mts)
 - **Environment:** `jsdom` with automated browser polyfills (`matchMedia`, `ResizeObserver`, and mock Supabase credentials) configured in [`src/test/setup.ts`](./src/test/setup.ts).
 - **Test File Pattern:** `src/**/*.{test,spec}.{ts,tsx}`
-- **Coverage Policy:** Enforces a minimum **70% threshold** across all metrics (lines, functions, branches, statements) via the v8 coverage provider.
+- **Coverage Policy:** Enforces a minimum **90% threshold** across all metrics (lines, functions, branches, statements) via the v8 coverage provider.
 
 ```bash
 # Run all unit tests
@@ -262,4 +278,3 @@ The application supports real Supabase data integration through Next.js Route Ha
 ## License
 
 This project is licensed under the MIT License. See the [LICENSE](./LICENSE) file for full details.
-
