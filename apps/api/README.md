@@ -40,8 +40,18 @@ new product. Expired receipts are removed when that key is next used, or when
 the workspace is deleted. This guarantee covers API/RPC creation, not privileged
 or explicitly authorized direct table writes. Product text normalization matches
 Python's whitespace set; direct table writes must already contain normalized
-names/descriptions. Migrations `007` then `008` define explicit table/function
-privileges in addition to workspace RLS, including denial of anonymous RPC execution.
+names/descriptions.
+
+Apply the catalog migrations in order:
+
+1. `007_b03_product_catalog.sql` creates the catalog with workspace RLS and
+   explicit table privileges.
+2. `008_b03_product_idempotency.sql` adds the create RPC and its idempotency
+   receipts, and denies anonymous RPC execution.
+3. `009_b03_harden_product_access.sql` hardens the catalog's SELECT, INSERT,
+   and UPDATE RLS policies by moving membership checks into the
+   `b03_has_product_access` helper. The policies still limit reads to workspace
+   members and writes to members with the `owner` or `admin` role.
 
 Products are informational only. Deactivation preserves their identity; the
 catalog does not implement product sales, reservations, or stock guarantees.
