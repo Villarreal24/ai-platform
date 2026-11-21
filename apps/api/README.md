@@ -52,6 +52,8 @@ Apply the catalog migrations in order:
    and UPDATE RLS policies by moving membership checks into the
    `b03_has_product_access` helper. The policies still limit reads to workspace
    members and writes to members with the `owner` or `admin` role.
+4. `010_b03_pin_product_rpc_search_path.sql` pins the create RPC to an empty
+   `search_path` without changing its signature, grants, or existing receipts.
 
 Products are informational only. Deactivation preserves their identity; the
 catalog does not implement product sales, reservations, or stock guarantees.

@@ -25,7 +25,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 """
 
 
-@pytest.mark.parametrize("case", ["whitespace", "acl", "concurrent"])
+@pytest.mark.parametrize("case", ["whitespace", "acl", "concurrent", "search_path_upgrade"])
 def test_product_invariants_on_local_postgres(
     case: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -41,10 +41,23 @@ def test_product_invariants_on_local_postgres(
             "Local postgres:16-alpine image unavailable; no image pull attempted"
         )
     scripts = [("shim", SUPABASE_COMPAT_SHIM)]
+    upgrade_case = case == "search_path_upgrade"
+    if upgrade_case:
+        upgrade_sql = (REPO_ROOT / "supabase/tests/b03_search_path_upgrade.sql").read_text(
+            encoding="utf-8"
+        )
+        before_upgrade, after_upgrade = upgrade_sql.split("-- AFTER 010\n")
     for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
         if path.name.startswith("007_"):
             scripts.append(("supabase_default_acls", SUPABASE_DEFAULT_ACLS))
         scripts.append((path.name, path.read_text(encoding="utf-8")))
+        if upgrade_case and path.name.startswith("009_"):
+            scripts.append(("b03_before_010", before_upgrade))
+    if upgrade_case:
+        scripts.append(("b03_after_010", after_upgrade))
+        output = _run_with_docker_postgres(scripts)
+        assert "ALL B02 POSTGRESQL INTEGRATION ASSERTIONS PASSED" in output
+        return
     assertions = (REPO_ROOT / "supabase/tests/b03_invariants.sql").read_text(
         encoding="utf-8"
     )
