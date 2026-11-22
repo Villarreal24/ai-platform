@@ -20,6 +20,7 @@ interface Props {
   pending: boolean;
   recoveryRequired: boolean;
   onRecover: () => void;
+  onStartSeparate?: () => void;
   onOpen: (product?: Product) => void;
   onChange: (form: ProductFormState) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -29,7 +30,7 @@ interface Props {
 
 export function ProductCatalogView({
   products, canManage, error, message, open, editing, form, pending,
-  recoveryRequired, onRecover, onOpen, onChange, onSubmit, onCancel, onToggle,
+  recoveryRequired, onRecover, onStartSeparate, onOpen, onChange, onSubmit, onCancel, onToggle,
 }: Props): React.ReactElement {
   return (
     <div className="space-y-6">
@@ -43,7 +44,7 @@ export function ProductCatalogView({
       {error && <p role="alert" className="rounded-lg border border-error-500/30 p-4 text-error-400">{error}</p>}
       {message && <p role="alert" className="rounded-lg border border-error-500/30 p-4 text-error-400">{message}</p>}
       {!canManage && <p className="text-sm text-text-secondary">Read-only view: only owners and admins can manage products.</p>}
-      {open && canManage && <ProductForm form={form} editing={editing} pending={pending} recoveryRequired={recoveryRequired} onRecover={onRecover} onChange={onChange} onSubmit={onSubmit} onCancel={onCancel} />}
+      {open && canManage && <ProductForm form={form} editing={editing} pending={pending} recoveryRequired={recoveryRequired} onRecover={onRecover} onStartSeparate={onStartSeparate} onChange={onChange} onSubmit={onSubmit} onCancel={onCancel} />}
       <div className="overflow-hidden rounded-2xl border border-surface-border bg-surface-raised">
         {products.length === 0 ? (
           <p className="p-5 text-sm text-text-secondary">{error ? "Catalog unavailable." : "No products yet."}</p>

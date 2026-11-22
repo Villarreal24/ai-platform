@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { webcrypto } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mutateProduct } from "@/shared/services/product-mutation";
 import { ProductCatalogClient } from "./product-catalog-client";
 import { validateProductForm } from "./product-form";
 
@@ -266,10 +267,11 @@ describe("product catalog", () => {
     expect(stored).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(screen.getByRole("button", { name: "Add product" }));
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Oil" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create product" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Create product" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Recover previous creation" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Create product" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Recover previous creation" })).toBeEnabled());
     expect(new Headers(fetchMock.mock.calls[1][1].headers).get("Idempotency-Key"))
       .toBe(new Headers(fetchMock.mock.calls[0][1].headers).get("Idempotency-Key"));
     expect(fetchMock.mock.calls[0][1].body).toBe(JSON.stringify({ name: "Oil", description: null, price: 0, currency: "MXN", is_active: true }));
@@ -277,7 +279,7 @@ describe("product catalog", () => {
     expect(Object.entries(sessionStorage)).toEqual(stored);
     vi.unstubAllGlobals();
   });
-  it("keeps distinct unresolved creation keys per payload", async () => {
+  it("requires explicit recovery for matching pending payloads in separate creation mode", async () => {
     const fetchMock = vi.fn().mockRejectedValue(new Error("connection lost"));
     vi.stubGlobal("fetch", fetchMock);
     render(<ProductCatalogClient workspaceId="workspace-1" products={[]} role="owner" error={null} defaultCurrency="MXN" />);
@@ -285,18 +287,73 @@ describe("product catalog", () => {
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Oil" } });
     fireEvent.click(screen.getByRole("button", { name: "Create product" }));
     await screen.findByRole("alert");
+    const confirmation = "Start a separate creation";
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add product" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Create product" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: confirmation }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const initialStorage = Object.entries(sessionStorage);
+    expect(initialStorage).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: " Oil " } });
+    fireEvent.click(screen.getByRole("button", { name: "Create product" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Recover previous creation");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(Object.entries(sessionStorage)).toEqual(initialStorage);
+    fireEvent.click(screen.getByRole("button", { name: confirmation }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Soap" } });
     fireEvent.click(screen.getByRole("button", { name: "Create product" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByRole("button", { name: "Create product" })).not.toBeDisabled());
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Oil" } });
     fireEvent.click(screen.getByRole("button", { name: "Create product" }));
+    fireEvent.click(screen.getByRole("button", { name: confirmation }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Oil" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create product" }));
+    const recoverOlderAttempt = await screen.findByRole("button", { name: "Recover previous creation" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(Object.entries(sessionStorage)).toHaveLength(2);
+    await waitFor(() => expect(recoverOlderAttempt).toBeEnabled());
+    fireEvent.click(recoverOlderAttempt);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    expect(fetchMock.mock.calls[2][1].body).toBe(fetchMock.mock.calls[0][1].body);
     const keys = fetchMock.mock.calls.map((call) => new Headers(call[1].headers).get("Idempotency-Key"));
     expect(keys[0]).toBeTruthy();
     expect(keys[1]).not.toBe(keys[0]);
     expect(keys[2]).toBe(keys[0]);
     vi.unstubAllGlobals();
+  });
+  it("reports a non-JSON create response as uncertain and keeps the original key", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response("Bad gateway", { status: 502 }))
+      .mockResolvedValueOnce(Response.json({ ok: true, data: {
+        id: "p", workspace_id: "w", name: "Oil", description: null, price: 0, currency: "MXN", is_active: true,
+      } }, { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ProductCatalogClient workspaceId="w" products={[]} role="owner" error={null} defaultCurrency="MXN" />);
+    fireEvent.click(screen.getByRole("button", { name: "Add product" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Oil" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create product" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Product creation may have been saved");
+    expect(sessionStorage.length).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Create product" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Create product" })).not.toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const first = fetchMock.mock.calls[0][1];
+    const second = fetchMock.mock.calls[1][1];
+    expect(new Headers(first.headers).get("Idempotency-Key")).toBeTruthy();
+    expect(new Headers(second.headers).get("Idempotency-Key")).toBe(new Headers(first.headers).get("Idempotency-Key"));
+    expect(second.body).toBe(first.body);
+    expect(sessionStorage.length).toBe(0);
+  });
+  it("preserves the existing PATCH parse error without sending an idempotency key", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("Bad gateway", { status: 502 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(mutateProduct("/api/products/p", "PATCH", '{"is_active":false}')).rejects.toBeInstanceOf(SyntaxError);
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith("/api/products/p", {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: '{"is_active":false}',
+    });
   });
   it("rejects malformed successful mutation responses", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ok: true, data: { id: "bad" } })));

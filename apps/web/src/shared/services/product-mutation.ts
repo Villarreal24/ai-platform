@@ -1,9 +1,8 @@
 import type { Product } from "@/shared/types/product";
 
-interface MutationResult {
-  ok: boolean;
-  message?: string;
-}
+type MutationResult =
+  | { ok: true }
+  | { ok: false; message: string; uncertain?: true };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -34,7 +33,17 @@ export async function mutateProduct(
     headers: { "Content-Type": "application/json", ...(key ? { "Idempotency-Key": key } : {}) },
     body,
   });
-  const result: unknown = await response.json();
+  let result: unknown;
+  try {
+    result = await response.json();
+  } catch (error) {
+    if (method !== "POST") throw error;
+    return {
+      ok: false,
+      uncertain: true,
+      message: "Product creation may have been saved. Check the catalog or retry with the same details.",
+    };
+  }
   if (response.ok && isRecord(result) && result.ok === true && isProduct(result.data)) {
     return { ok: true };
   }

@@ -109,9 +109,15 @@ test("creation retry replays the saved product without a duplicate", async ({ ca
   expect(catalog.products).toHaveLength(1);
   const createdId = catalog.products[0].id;
 
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Add product" }).click();
+  await expect(create).toBeDisabled();
+  await expect(page.getByLabel("Name")).toHaveValue("Hair oil");
+  expect(catalog.attempts).toHaveLength(1);
+
   const replay = page.waitForResponse((response) =>
     createUrl.test(response.url()) && response.request().method() === "POST");
-  await create.click();
+  await page.getByRole("button", { name: "Recover previous creation" }).click();
   const response = await replay;
   expect(response.status()).toBe(201);
   expect(catalog.attempts).toHaveLength(2);
