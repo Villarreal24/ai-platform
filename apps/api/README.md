@@ -55,6 +55,9 @@ Apply the catalog migrations in order:
    members and writes to members with the `owner` or `admin` role.
 4. `010_b03_pin_product_rpc_search_path.sql` pins the create RPC to an empty
    `search_path` without changing its signature, grants, or existing receipts.
+5. `011_b03_index_product_workspace.sql` adds a dedicated B-tree index on
+   `products.workspace_id` for the RLS workspace predicate and keeps the existing
+   composite index. Plan for writes to wait while PostgreSQL builds the index.
 
 Products are informational only. Deactivation preserves their identity; the
 catalog does not implement product sales, reservations, or stock guarantees.

@@ -251,6 +251,26 @@ BEGIN
   EXECUTE 'RESET ROLE';
 END $$;
 
+-- The RLS workspace predicate requires a dedicated index, not a composite prefix.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_index AS idx
+    JOIN pg_catalog.pg_class AS index_relation ON index_relation.oid = idx.indexrelid
+    JOIN pg_catalog.pg_am AS access_method ON access_method.oid = index_relation.relam
+    JOIN pg_catalog.pg_attribute AS workspace_column
+      ON workspace_column.attrelid = idx.indrelid AND workspace_column.attname = 'workspace_id'
+    WHERE idx.indrelid = 'public.products'::regclass
+      AND access_method.amname = 'btree'
+      AND idx.indisvalid AND idx.indisready
+      AND idx.indnatts = 1 AND idx.indkey[0] = workspace_column.attnum
+      AND idx.indpred IS NULL
+  ) THEN
+    RAISE EXCEPTION 'products.workspace_id requires a dedicated B-tree index';
+  END IF;
+END $$;
+
 -- B03 FOCUSED CASES
 -- B03 CASE: whitespace
 DO $$
