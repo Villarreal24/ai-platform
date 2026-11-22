@@ -22,9 +22,10 @@ uv run fastapi dev main.py
 
 ## API
 
-- `GET /docs` — Swagger UI
+- `GET /docs` — Swagger UI (disabled in production)
 - `GET /openapi.json` — OpenAPI schema (source of truth for the frontend's generated TS types)
-- `GET /` — redirects to `/docs`
+- `GET /` — returns `200` with `{"service":"ai-platform-api"}` in production;
+  redirects to `/docs` with `307` elsewhere
 - `GET /health/` — health check
 - `GET /items/{item_id}` — example endpoint
 - `GET /products/` — workspace product catalog; use `?active_only=true` for active facts

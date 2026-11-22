@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from ai_platform_api.config import settings
 from ai_platform_api.errors import register_error_handlers
@@ -45,8 +45,10 @@ register_error_handlers(app)
 
 
 @app.get("/", include_in_schema=False)
-async def root() -> RedirectResponse:
-    """Redirect root path to interactive API documentation."""
+async def root() -> Response:
+    """Identify the service when interactive API documentation is disabled."""
+    if settings.app_env == "production":
+        return JSONResponse({"service": "ai-platform-api"})
     return RedirectResponse(url="/docs")
 
 

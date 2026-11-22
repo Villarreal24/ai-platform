@@ -1,6 +1,7 @@
 """Public contract tests for the consultation-only product catalog."""
 
 from collections.abc import Iterator
+from runpy import run_module
 from unittest.mock import MagicMock
 
 import pytest
@@ -100,17 +101,20 @@ async def test_root_redirect_contract() -> None:
 
 
 @pytest.mark.asyncio
-async def test_root_redirects_to_docs_in_production(
+async def test_root_returns_service_info_in_production(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(settings, "app_env", "production")
+    production_app = run_module("main")["app"]
     async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
+        transport=ASGITransport(app=production_app), base_url="http://test"
     ) as client:
         response = await client.get("/", follow_redirects=False)
-    assert response.status_code == 307
-    assert response.headers["location"] == "/docs"
-    assert response.content == b""
+        docs = await client.get("/docs")
+    assert response.status_code == 200
+    assert response.json() == {"service": "ai-platform-api"}
+    assert "location" not in response.headers
+    assert docs.status_code == 404
 
 
 def test_product_openapi_fields_have_descriptions_and_examples() -> None:
