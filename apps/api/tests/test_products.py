@@ -218,6 +218,51 @@ async def test_product_create_rejects_reused_key_with_different_payload(
     assert response.json()["error"]["code"] == "idempotency_key_conflict"
 
 
+@pytest.mark.parametrize(
+    ("sqlstate", "rpc_message", "expected_status"),
+    [
+        ("42501", "insufficient_workspace_role", 403),
+        ("42501", "unrelated_permission_denied", 500),
+        ("P0001", "insufficient_workspace_role", 500),
+    ],
+)
+@pytest.mark.asyncio
+async def test_product_create_maps_only_exact_rpc_role_denial(
+    catalog_context: CatalogContext,
+    sqlstate: str,
+    rpc_message: str,
+    expected_status: int,
+) -> None:
+    ctx, _ = catalog_context
+    ctx.db.rpc.return_value.execute.side_effect = APIError(
+        {"message": rpc_message, "code": sqlstate}
+    )
+    async with AsyncClient(
+        transport=ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://test",
+    ) as client:
+        response = await client.post(
+            "/products/",
+            headers={"Idempotency-Key": "role-denial"},
+            json={"name": "Shampoo", "price": 20, "currency": "MXN"},
+        )
+    assert response.status_code == expected_status
+    if expected_status == 403:
+        assert response.json() == {
+            "ok": False,
+            "data": None,
+            "error": {
+                "code": "insufficient_workspace_role",
+                "message": "Only workspace owner or admin can perform this operation",
+                "details": None,
+            },
+            "meta": None,
+        }
+    else:
+        assert response.text == "Internal Server Error"
+    ctx.db.rpc.return_value.execute.assert_called_once_with()
+
+
 @pytest.mark.asyncio
 async def test_product_create_rejects_invalid_price(
     catalog_context: CatalogContext,

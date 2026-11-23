@@ -2,7 +2,7 @@
 
 from postgrest.exceptions import APIError
 
-from ai_platform_api.errors import ConflictException, NotFoundException
+from ai_platform_api.errors import ConflictException, ForbiddenException, NotFoundException
 from ai_platform_api.schemas.product import (
     ProductCreate,
     ProductResponse,
@@ -42,6 +42,11 @@ def create_product(
             },
         ).execute()
     except APIError as exc:
+        if exc.code == "42501" and exc.message == "insufficient_workspace_role":
+            raise ForbiddenException(
+                code="insufficient_workspace_role",
+                message="Only workspace owner or admin can perform this operation",
+            ) from exc
         if exc.code == "P0001" and exc.message == "product_idempotency_conflict":
             raise ConflictException(
                 code="idempotency_key_conflict",
