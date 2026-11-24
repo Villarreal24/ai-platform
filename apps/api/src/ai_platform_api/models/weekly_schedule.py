@@ -28,9 +28,7 @@ class LocalPeriod(BaseModel):
 
 def _overlaps(periods: tuple[LocalPeriod, ...]) -> bool:
     ordered = sorted(periods, key=lambda period: period.start_minute)
-    return any(
-        left.end_minute > right.start_minute for left, right in pairwise(ordered)
-    )
+    return any(left.end_minute > right.start_minute for left, right in pairwise(ordered))
 
 
 class WeeklyScheduleDay(BaseModel):
@@ -50,8 +48,7 @@ class WeeklyScheduleDay(BaseModel):
             raise ValueError("breaks must not overlap")
         for pause in self.breaks:
             if not any(
-                opening.start_minute <= pause.start_minute
-                and pause.end_minute <= opening.end_minute
+                opening.start_minute <= pause.start_minute and pause.end_minute <= opening.end_minute
                 for opening in self.opening_periods
             ):
                 raise ValueError("each break must fit inside one opening period")

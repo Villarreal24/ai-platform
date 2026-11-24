@@ -59,14 +59,10 @@ def test_omitted_and_explicit_closed_days_do_not_inherit_other_days_hours() -> N
     assert not WeeklySchedule(days=()).is_open_at(1, 0)
 
 
-@pytest.mark.parametrize(
-    "opening", [period(600, 600), period(1380, 60), period(-1, 600), period(0, 1441)]
-)
+@pytest.mark.parametrize("opening", [period(600, 600), period(1380, 60), period(-1, 600), period(0, 1441)])
 def test_invalid_opening_period_is_rejected(opening: dict[str, int]) -> None:
     with pytest.raises(ValidationError) as error:
-        WeeklySchedule.model_validate(
-            {"days": [{"weekday": 1, "opening_periods": [opening]}]}
-        )
+        WeeklySchedule.model_validate({"days": [{"weekday": 1, "opening_periods": [opening]}]})
 
     assert error.value.errors()[0]["loc"][:4] == ("days", 0, "opening_periods", 0)
 
@@ -97,9 +93,7 @@ def test_each_break_must_fit_inside_one_opening_period(
     openings: list[dict[str, int]],
     breaks: list[dict[str, int]],
 ) -> None:
-    with pytest.raises(
-        ValidationError, match="each break must fit inside one opening period"
-    ):
+    with pytest.raises(ValidationError, match="each break must fit inside one opening period"):
         WeeklySchedule.model_validate(
             {
                 "days": [
@@ -148,8 +142,6 @@ def test_schedule_rejects_invalid_weekday(weekday: int | str) -> None:
         (1, 1440, "minute must be a local minute from 0 to 1439"),
     ],
 )
-def test_open_lookup_rejects_invalid_local_coordinates(
-    weekday: int, minute: int, message: str
-) -> None:
+def test_open_lookup_rejects_invalid_local_coordinates(weekday: int, minute: int, message: str) -> None:
     with pytest.raises(ValueError, match=re.escape(message)):
         WeeklySchedule(days=()).is_open_at(weekday, minute)
