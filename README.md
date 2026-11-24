@@ -27,7 +27,8 @@ ai-platform/
 │       │   ├── errors.py        # Centralized domain exception handlers
 │       │   ├── clients/         # Supabase admin vs user-scoped client factory
 │       │   ├── security/        # Tier 1, 2, and 3 security dependencies
-│       │   ├── schemas/         # Pydantic v2 domain models
+│       │   ├── models/          # Domain models and rules (e.g., weekly business hours)
+│       │   ├── schemas/         # Pydantic v2 API request and response schemas
 │       │   └── routers/         # Health, Workspaces, Bookings, Clients, etc.
 │       ├── tests/               # 24 pytest unit & integration suites (91% cov)
 │       ├── Dockerfile           # Multi-stage production container
