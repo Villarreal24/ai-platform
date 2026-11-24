@@ -4,10 +4,10 @@ from unittest.mock import MagicMock
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from main import app
 
 from ai_platform_api.security.dependencies import TenantContext, get_tenant_context
 from ai_platform_api.security.jwt import AuthenticatedUser
-from main import app
 
 
 @pytest.fixture

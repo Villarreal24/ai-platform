@@ -4,10 +4,10 @@ from unittest.mock import MagicMock
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from main import app
 
 from ai_platform_api.security.dependencies import TenantContext, get_tenant_context
 from ai_platform_api.security.jwt import AuthenticatedUser
-from main import app
 
 SERVICE_UUID_1 = "11111111-1111-4111-8111-111111111111"
 SERVICE_UUID_OTHER = "22222222-2222-4222-8222-222222222222"

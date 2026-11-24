@@ -14,6 +14,7 @@ install-hooks: ## Install the 4R pre-push git hook
 	./scripts/install-hooks.sh
 
 review-4r: ## Run the 4R code review against the current branch (manual trigger)
+	./scripts/build-gga-rules.sh all
 	./scripts/4r-prepush.sh
 
 build: ## Build Docker images
@@ -53,13 +54,14 @@ test-e2e: ## Run frontend e2e tests
 	# of any running web service.
 	docker compose run --rm web bun --cwd apps/web test:e2e
 
-test-api: ## Run backend tests (placeholder)
-	@echo "No BE tests yet — add them under apps/api/tests/ when ready."
+test-api: ## Run backend tests with 90%+ coverage enforcement
+	cd apps/api && uv run pytest --cov
 
-test: test-web test-e2e ## Run all available tests
+test: test-web test-api test-e2e ## Run all available tests
 
-lint: ## Lint the frontend
-	docker compose run --rm web bun run lint
+lint: ## Lint frontend (ESLint) and backend (Ruff)
+	cd apps/web && bun run lint
+	cd apps/api && uv run ruff check src/ tests/ main.py
 
 codegen: ## Regenerate FE types from BE OpenAPI
 	docker compose exec web bun run generate:api-types

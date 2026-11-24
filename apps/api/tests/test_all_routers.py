@@ -4,12 +4,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from main import app
 
 from ai_platform_api.security.admin import AdminContext, get_admin_context
 from ai_platform_api.security.dependencies import TenantContext, get_tenant_context
 from ai_platform_api.security.jwt import AuthenticatedUser
 from ai_platform_api.security.webhooks import verify_webhook_secret
-from main import app
 
 
 @pytest.fixture

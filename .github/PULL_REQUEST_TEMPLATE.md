@@ -51,9 +51,9 @@ N/A (or link Notion ticket)
 | P6 Commit Hygiene | _pending_ |
 | **Overall** | _pending_ |
 
-- **Provider used**: `${{ vars.GGA_PROVIDER || 'minimax' }}` (override via repo Settings → Variables → `GGA_PROVIDER`)
+- **Provider used**: `${{ vars.GGA_PROVIDER || 'codex' }}` (`gpt-6-luna`, override via repo Settings → Variables → `GGA_PROVIDER`)
 - **Workflow run**: see the `4r-review` check at the bottom of this PR
-- **Manual run**: `make review-4r` from the repo root, or `GGA_PROVIDER=claude git push`
+- **Manual run**: `make review-4r` from the repo root, or `GGA_PROVIDER=codex git push`
 
 ## Deployment Notes
 

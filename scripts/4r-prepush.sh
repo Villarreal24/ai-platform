@@ -17,7 +17,7 @@
 #     apps/*/.gga scopes FILE_PATTERNS to the app being changed.
 #
 # Environment variables:
-#   GGA_PROVIDER       Override the provider from .gga (claude|gpt|minimax|kimi-k|deepseek).
+#   GGA_PROVIDER       Override the provider from .gga (codex|claude|gpt|kimi-k|github:<model>).
 #   GGA_SKIP_PREPUSH=1 Skip the hook entirely (escape hatch for emergencies).
 #   GGA_DRY_RUN=1      Print what would be reviewed without invoking gga.
 
@@ -83,6 +83,7 @@ fi
 
 touches_fe=0
 touches_be=0
+touches_db=0
 touches_root=0
 
 while IFS= read -r f; do
@@ -90,6 +91,7 @@ while IFS= read -r f; do
   case "$f" in
     apps/web/*)   touches_fe=1 ;;
     apps/api/*)   touches_be=1 ;;
+    supabase/*)   touches_db=1 ;;
     apps/*)       : ;;  # some other app under apps/
     packages/*)   : ;;  # shared library; no app-specific scope
     *)            touches_root=1 ;;
@@ -101,6 +103,7 @@ scopes=()
 [[ $touches_root -eq 1 ]] && scopes+=("root")
 [[ $touches_fe    -eq 1 ]] && scopes+=("apps/web")
 [[ $touches_be    -eq 1 ]] && scopes+=("apps/api")
+[[ $touches_db    -eq 1 ]] && scopes+=("supabase")
 scope_list="$(IFS=', '; echo "${scopes[*]}")"
 
 echo "[4r-prepush] Branch:  $branch"
@@ -110,7 +113,12 @@ echo "[4r-prepush] Scopes:  $scope_list"
 echo "[4r-prepush] Files:   $(echo "$changed_files" | wc -l | tr -d ' ')"
 
 # --- 5. Resolve the provider -------------------------------------------------
-provider="${GGA_PROVIDER:-}"
+provider=""
+case "${GGA_PROVIDER:-}" in
+  codex|claude|gpt|kimi-k|deepseek|github:*)
+    provider="$GGA_PROVIDER"
+    ;;
+esac
 if [[ -z "$provider" ]]; then
   # Extract PROVIDER="..." from /.gga (simple parse; format is stable).
   provider="$(grep -E '^PROVIDER=' "$root_gga" | head -n1 | sed -E 's/^PROVIDER=["'"'"']?([^"'"'"']+)["'"'"']?$/\1/')"
@@ -122,16 +130,18 @@ fi
 export GGA_PROVIDER="$provider"
 echo "[4r-prepush] Provider: $GGA_PROVIDER"
 
-# --- 6. Dry-run short circuit ------------------------------------------------
+# --- 6. Compile active rules & skills into .gga-rules.md ---------------------
+"$repo_root/scripts/build-gga-rules.sh" "$scope_list"
+
+# --- 7. Dry-run short circuit ------------------------------------------------
 if [[ "${GGA_DRY_RUN:-0}" == "1" ]]; then
   echo "[4r-prepush] GGA_DRY_RUN=1. Skipping gga invocation."
   echo "$changed_files"
   exit 0
 fi
 
-# --- 7. Invoke gga -----------------------------------------------------------
-# Switch CWD to repo root so GGA finds /.gga. GGA itself merges per-app
-# FILE_PATTERNS automatically when run from root.
+# --- 8. Invoke gga -----------------------------------------------------------
+# Switch CWD to repo root so GGA finds /.gga and .gga-rules.md.
 echo "[4r-prepush] Running 4R review on full PR diff (--pr-mode --diff-only --no-cache)..."
 
 cd "$repo_root"
