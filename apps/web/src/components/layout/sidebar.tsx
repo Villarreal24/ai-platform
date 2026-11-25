@@ -54,22 +54,18 @@ export function Sidebar() {
           const Icon = item.icon;
 
           return (
-            <Link key={item.href} href={item.href}>
-              <div
-                className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm",
-                  isActive
-                    ? "font-semibold text-text-primary bg-surface-overlay"
-                    : "font-normal text-text-secondary",
-                  isActive
-                    ? "hover:bg-surface-overlay"
-                    : "hover:bg-interactive-ghost-hover",
-                  "hover:text-text-primary transition-all duration-150 cursor-pointer"
-                )}
-              >
-                <Icon size={18} />
-                <span>{item.label}</span>
-              </div>
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                isActive
+                  ? "font-semibold text-text-primary bg-surface-overlay hover:bg-surface-overlay"
+                  : "font-normal text-text-secondary hover:bg-interactive-ghost-hover hover:text-text-primary",
+              )}
+            >
+              <Icon size={18} />
+              <span>{item.label}</span>
             </Link>
           );
         })}

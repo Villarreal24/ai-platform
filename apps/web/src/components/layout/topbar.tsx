@@ -48,7 +48,9 @@ export async function TopBar() {
         <Button
           variant="secondary"
           size="icon"
-          aria-label="Notifications"
+          disabled
+          aria-label="Notifications (coming soon)"
+          title="Notifications coming soon"
           className="relative"
         >
           <Bell size={18} className="text-text-secondary" />

@@ -23,7 +23,7 @@ export default async function ClientsPage(): Promise<React.ReactElement> {
             Your client directory — {clients.length} total
           </p>
         </div>
-        <Button>
+        <Button disabled title="Client creation coming soon">
           <Users size={16} />
           <span>Add Client</span>
         </Button>
