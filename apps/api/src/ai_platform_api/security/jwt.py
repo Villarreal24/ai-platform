@@ -92,6 +92,7 @@ def decode_supabase_jwt(token: str) -> dict[str, Any]:
                 audience="authenticated",
                 issuer=expected_issuer,
                 leeway=JWT_CLOCK_SKEW_LEEWAY_SECONDS,
+                options={"require": ["exp", "iss", "aud"]},
             )
         if alg == "HS256":
             return jwt.decode(
@@ -101,6 +102,7 @@ def decode_supabase_jwt(token: str) -> dict[str, Any]:
                 audience="authenticated",
                 issuer=expected_issuer,
                 leeway=JWT_CLOCK_SKEW_LEEWAY_SECONDS,
+                options={"require": ["exp", "iss", "aud"]},
             )
 
         logger.warning("Unsupported JWT algorithm: %s", alg)
@@ -135,8 +137,11 @@ def get_current_user(
             message="Token missing sub claim",
         )
 
-    raw_email_verified = payload.get("email_verified")
-    email_verified = raw_email_verified if isinstance(raw_email_verified, bool) else None
+    if "email_verified" in payload:
+        raw_email_verified = payload["email_verified"]
+        email_verified: bool | None = raw_email_verified if isinstance(raw_email_verified, bool) else False
+    else:
+        email_verified = None
 
     return AuthenticatedUser(
         user_id=str(user_id),

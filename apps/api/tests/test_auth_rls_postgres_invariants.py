@@ -16,6 +16,9 @@ from test_postgres_invariants import (
 )
 
 AUTH_RLS_INVARIANTS_SQL = REPO_ROOT / "supabase" / "tests" / "auth_rls_invariants.sql"
+AUTH_USERS_CONFIRMED_SHIM = (
+    "ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS email_confirmed_at TIMESTAMPTZ;"
+)
 
 
 def test_auth_rls_hardening_migration_invariants_on_real_postgres(
@@ -28,7 +31,10 @@ def test_auth_rls_hardening_migration_invariants_on_real_postgres(
 
     monkeypatch.setattr(postgres_runner, "INVARIANTS_SQL_PATH", AUTH_RLS_INVARIANTS_SQL)
 
-    sql_scripts: list[tuple[str, str]] = [("00_supabase_shim.sql", SUPABASE_COMPAT_SHIM)]
+    sql_scripts: list[tuple[str, str]] = [
+        ("00_supabase_shim.sql", SUPABASE_COMPAT_SHIM),
+        ("00_auth_users_confirmed_shim.sql", AUTH_USERS_CONFIRMED_SHIM),
+    ]
     for path in migration_files:
         sql_scripts.append((path.name, path.read_text(encoding="utf-8")))
 

@@ -13,10 +13,18 @@ from main import app
 from pydantic import ValidationError
 
 from ai_platform_api.config import Settings, settings
-from ai_platform_api.errors import AppException, ForbiddenException, PaymentRequiredException, UnauthorizedException
+from ai_platform_api.errors import (
+    AppException,
+    ForbiddenException,
+    PaymentRequiredException,
+    UnauthorizedException,
+)
 from ai_platform_api.routers.webhooks import receive_n8n_event
 from ai_platform_api.security.admin import get_admin_context
-from ai_platform_api.security.dependencies import get_tenant_context, require_workspace_owner_or_admin
+from ai_platform_api.security.dependencies import (
+    get_tenant_context,
+    require_workspace_owner_or_admin,
+)
 from ai_platform_api.security.jwt import AuthenticatedUser, get_current_user
 from ai_platform_api.security.webhooks import verify_webhook_secret
 from ai_platform_api.services.tenant_resolution import resolve_tenant_membership
@@ -26,8 +34,9 @@ def _make_jwt(
     *,
     issuer: str | None = None,
     include_issuer: bool = True,
+    include_exp: bool = True,
     expires_in: int = 3600,
-    email_verified: bool | None = None,
+    email_verified: object | None = None,
 ) -> str:
     now = int(time.time())
     payload: dict[str, object] = {
@@ -35,10 +44,11 @@ def _make_jwt(
         "email": "owner@example.com",
         "aud": "authenticated",
         "iat": now,
-        "exp": now + expires_in,
         "app_metadata": {},
         "user_metadata": {},
     }
+    if include_exp:
+        payload["exp"] = now + expires_in
     if include_issuer:
         payload["iss"] = issuer or f"{settings.supabase_url.rstrip('/')}/auth/v1"
     if email_verified is not None:
@@ -52,7 +62,7 @@ def test_dockerfile_sets_production_app_env() -> None:
     assert "APP_ENV=production" in text
 
 
-def test_settings_rejects_placeholder_secrets_and_wildcard_cors_in_production() -> None:
+def test_settings_rejects_placeholder_secrets_loopback_and_unsafe_cors_in_production() -> None:
     base_prod: dict[str, object] = {
         "app_env": "production",
         "supabase_url": "https://prod.supabase.co",
@@ -66,13 +76,28 @@ def test_settings_rejects_placeholder_secrets_and_wildcard_cors_in_production() 
     with pytest.raises(ValidationError):
         Settings(app_env="production")
 
+    # Omitting allowed_origins in production must fail closed (dev localhost defaults rejected)
+    prod_without_origins = {k: v for k, v in base_prod.items() if k != "allowed_origins"}
+    with pytest.raises(ValidationError):
+        Settings(**prod_without_origins)
+
     for overrides in (
         {"supabase_url": "http://localhost:54321"},
-        {"supabase_publishable_key": "placeholder-anon-key"},
-        {"supabase_service_role_key": "placeholder-service-role-key"},
+        {"supabase_url": "https://localhost."},
+        {"supabase_url": "https://sub.localhost"},
+        {"supabase_url": "https://127.0.0.1"},
+        {"supabase_publishable_key": "  placeholder-anon-key  "},
+        {"supabase_service_role_key": "  placeholder-service-role-key  "},
+        {"supabase_jwt_secret": "  super-secret-jwt-token-with-at-least-32-bytes-long  "},
         {"supabase_jwt_secret": "short-secret"},
+        {"webhook_secret": "  webhook-secret-key  "},
         {"webhook_secret": "short"},
         {"allowed_origins": ["*"]},
+        {"allowed_origins": ["null"]},
+        {"allowed_origins": ["http://app.example.com"]},
+        {"allowed_origins": ["https://*.example.com"]},
+        {"allowed_origins": ["https://app.example.com/"]},
+        {"allowed_origins": ["https://localhost:3000"]},
         {"allowed_origins": []},
     ):
         with pytest.raises(ValidationError):
@@ -86,6 +111,7 @@ def test_dev_cors_uses_explicit_local_origins_never_wildcard() -> None:
     dev_settings = Settings(app_env="development")
     origins = dev_settings.get_cors_origins()
     assert "*" not in origins
+    assert "null" not in origins
     assert "http://localhost:3000" in origins
 
 
@@ -98,7 +124,15 @@ def test_auth_dependencies_and_webhook_router_are_sync_def_to_protect_event_loop
     assert not inspect.iscoroutinefunction(receive_n8n_event)
 
 
-def test_jwt_rejects_missing_or_mismatched_issuer_with_structured_code() -> None:
+def test_jwt_requires_exp_and_valid_issuer_and_coerces_non_bool_email_verified() -> None:
+    missing_exp = HTTPAuthorizationCredentials(
+        scheme="Bearer",
+        credentials=_make_jwt(include_exp=False),
+    )
+    with pytest.raises(UnauthorizedException) as exc_exp:
+        get_current_user(missing_exp)
+    assert exc_exp.value.code == "invalid_token"
+
     missing_iss = HTTPAuthorizationCredentials(
         scheme="Bearer",
         credentials=_make_jwt(include_issuer=False),
@@ -114,6 +148,13 @@ def test_jwt_rejects_missing_or_mismatched_issuer_with_structured_code() -> None
     with pytest.raises(UnauthorizedException) as exc_wrong:
         get_current_user(wrong_iss)
     assert exc_wrong.value.code == "invalid_token"
+
+    non_bool_verified = HTTPAuthorizationCredentials(
+        scheme="Bearer",
+        credentials=_make_jwt(email_verified="false"),
+    )
+    user = get_current_user(non_bool_verified)
+    assert user.email_verified is False
 
 
 def test_jwt_accepts_minor_clock_skew_leeway_and_rejects_expired_with_token_expired_code() -> None:
@@ -174,6 +215,10 @@ def test_admin_and_webhook_auth_raise_structured_app_exceptions(monkeypatch: pyt
         get_admin_context(regular_user)
     assert exc_admin.value.code == "platform_admin_required"
 
+    with pytest.raises(UnauthorizedException) as exc_missing_wh:
+        verify_webhook_secret(None)
+    assert exc_missing_wh.value.code == "missing_webhook_secret"
+
     with pytest.raises(UnauthorizedException) as exc_bad_wh:
         verify_webhook_secret("wrong-secret")
     assert exc_bad_wh.value.code == "invalid_webhook_secret"
@@ -185,7 +230,20 @@ def test_admin_and_webhook_auth_raise_structured_app_exceptions(monkeypatch: pyt
 
 
 @pytest.mark.asyncio
-async def test_webhook_endpoint_enforces_uuid_extra_forbid_and_returns_api_response() -> None:
+async def test_webhook_endpoint_returns_401_without_header_and_enforces_uuid_and_envelope() -> None:
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as ac:
+        missing_hdr = await ac.post(
+            "/webhooks/n8n",
+            json={
+                "tenant_id": "00000000-0000-0000-0000-000000000001",
+                "event": "booking.synced",
+            },
+        )
+        assert missing_hdr.status_code == 401
+        assert missing_hdr.json()["error"]["code"] == "missing_webhook_secret"
+
     mock_admin_db = MagicMock()
     mock_query = MagicMock()
     mock_admin_db.table.return_value = mock_query

@@ -14,7 +14,7 @@ from ai_platform_api.errors import AppException, UnauthorizedException
 
 
 def verify_webhook_secret(
-    x_webhook_secret: Annotated[str, Header(alias="X-Webhook-Secret")],
+    x_webhook_secret: Annotated[str | None, Header(alias="X-Webhook-Secret")] = None,
 ) -> None:
     """Validate webhook shared secret via constant-time comparison.
 

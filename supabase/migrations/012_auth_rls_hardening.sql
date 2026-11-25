@@ -53,10 +53,11 @@ ALTER POLICY "workspaces_update" ON public.workspaces
   WITH CHECK (public.is_workspace_member(id, ARRAY['owner', 'admin']));
 
 -- workspace_invitations: wrap auth.jwt() inside (SELECT auth.jwt()) for InitPlan caching
+-- and avoid empty-string fallback via nullif()
 ALTER POLICY "workspace_invitations_select" ON public.workspace_invitations
   USING (
-    pg_catalog.lower(email) = pg_catalog.lower(
-      coalesce((SELECT auth.jwt()) ->> 'email', '')
+    pg_catalog.lower(pg_catalog.btrim(email)) = pg_catalog.lower(
+      pg_catalog.btrim(nullif((SELECT auth.jwt()) ->> 'email', ''))
     )
     OR public.is_workspace_member(workspace_id, ARRAY['owner', 'admin'])
   );
@@ -84,12 +85,13 @@ ALTER POLICY "payments_select" ON public.payments
   USING (public.is_workspace_member(workspace_id, NULL));
 
 -- ai_events: block regular tenant members from forging admin.* audit records
+-- (case-insensitive and immune to leading whitespace/tabs/newlines)
 ALTER POLICY "ai_events_select" ON public.ai_events
   USING (public.is_workspace_member(workspace_id, NULL));
 ALTER POLICY "ai_events_insert" ON public.ai_events
   WITH CHECK (
     public.is_workspace_member(workspace_id, NULL)
-    AND coalesce(pg_catalog.lower(type), '') NOT LIKE 'admin.%'
+    AND coalesce(type, '') OPERATOR(pg_catalog.!~*) '^[[:space:]]*admin\.'
   );
 
 -- integrations
@@ -165,6 +167,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
+#variable_conflict use_column
 DECLARE
   v_inv RECORD;
 BEGIN
@@ -183,6 +186,17 @@ BEGIN
   END IF;
 
   IF nullif(pg_catalog.btrim(p_email), '') IS NULL THEN
+    RETURN;
+  END IF;
+
+  -- Fail closed: require server-authoritative confirmed email in auth.users
+  IF NOT EXISTS (
+    SELECT 1
+    FROM auth.users u
+    WHERE u.id = p_user_id
+      AND pg_catalog.lower(pg_catalog.btrim(u.email)) = pg_catalog.lower(pg_catalog.btrim(p_email))
+      AND u.email_confirmed_at IS NOT NULL
+  ) THEN
     RETURN;
   END IF;
 
@@ -232,6 +246,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
+#variable_conflict use_column
 DECLARE
   v_ws_id UUID;
   v_ws_name TEXT;
