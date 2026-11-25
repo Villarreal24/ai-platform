@@ -177,20 +177,25 @@
 }
 
 @layer base {
-  a[href],
-  button:not(:disabled),
-  select:not(:disabled),
-  input:not(:disabled),
-  textarea:not(:disabled),
+  a[href]:not([aria-disabled="true"]),
+  button:not(:disabled):not([aria-disabled="true"]),
+  select:not(:disabled):not([aria-disabled="true"]),
+  input:not(:disabled):not([aria-disabled="true"]),
+  textarea:not(:disabled):not([aria-disabled="true"]),
   summary,
   [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;
   }
 
+  a[href][aria-disabled="true"],
   button:disabled,
+  button[aria-disabled="true"],
   select:disabled,
+  select[aria-disabled="true"],
   input:disabled,
+  input[aria-disabled="true"],
   textarea:disabled,
+  textarea[aria-disabled="true"],
   [role="button"][aria-disabled="true"] {
     cursor: not-allowed;
   }

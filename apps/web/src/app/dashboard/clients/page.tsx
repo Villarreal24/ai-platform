@@ -9,7 +9,7 @@ const tagColors: Record<string, { bg: string; color: string }> = {
   new: { bg: "bg-success-500/15", color: "text-success-400" },
 };
 
-export default async function ClientsPage() {
+export default async function ClientsPage(): Promise<React.ReactElement> {
   const clients = await getClients();
 
   return (

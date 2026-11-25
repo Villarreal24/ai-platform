@@ -33,14 +33,18 @@ function DropdownMenuContent({
 function DropdownMenuItem({
   className,
   inset,
+  disabled,
+  onClick,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & {
   inset?: boolean;
 }): React.ReactElement {
   return (
     <DropdownMenuPrimitive.Item
+      disabled={disabled}
+      onClick={disabled ? (event) => event.preventDefault() : onClick}
       className={cn(
-        "relative flex select-none items-center gap-2 rounded-lg px-3 py-2 text-sm text-text-secondary outline-none transition-colors [&:not([data-disabled])]:cursor-pointer [&:not([data-disabled])]:hover:bg-interactive-surface-hover [&:not([data-disabled])]:hover:text-text-primary focus:bg-interactive-surface-hover focus:text-text-primary data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
+        "relative flex select-none items-center gap-2 rounded-lg px-3 py-2 text-sm text-text-secondary outline-none transition-colors [&:not([data-disabled])]:cursor-pointer [&:not([data-disabled])]:hover:bg-interactive-surface-hover [&:not([data-disabled])]:hover:text-text-primary [&:not([data-disabled])]:focus:bg-interactive-surface-hover [&:not([data-disabled])]:focus:text-text-primary data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
         inset && "pl-8",
         className,
       )}

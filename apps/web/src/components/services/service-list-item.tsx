@@ -71,7 +71,7 @@ export function ServiceListItem({
                   onClick={() => onEdit(service)}
                   disabled={isSubmitting}
                   aria-label={`Edit ${service.name}`}
-                  className="gap-1 text-text-secondary enabled:hover:text-text-primary"
+                  className="gap-1 text-text-secondary not-disabled:not-aria-disabled:hover:text-text-primary"
                 >
                   <Pencil size={12} />
                   <span>Edit</span>
@@ -95,7 +95,7 @@ export function ServiceListItem({
                 onClick={() => onLifecycleAction(service.id, "reactivate")}
                 disabled={isSubmitting}
                 aria-label={`Reactivate ${service.name}`}
-                className="gap-1 text-text-secondary enabled:hover:text-text-primary"
+                className="gap-1 text-text-secondary not-disabled:not-aria-disabled:hover:text-text-primary"
               >
                 <RotateCcw size={12} />
                 <span>Reactivate</span>

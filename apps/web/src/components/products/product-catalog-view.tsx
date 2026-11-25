@@ -57,7 +57,7 @@ export function ProductCatalogView({
             </div>
             {canManage && (
               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
+                <DropdownMenuTrigger asChild disabled={pending}>
                   <Button
                     variant="outline"
                     size="sm"

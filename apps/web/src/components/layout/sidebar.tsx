@@ -8,7 +8,6 @@ import {
   Scissors,
   Package,
   Users,
-  CreditCard,
   BotMessageSquare,
   Settings,
   Sparkles,
@@ -38,7 +37,7 @@ export function Sidebar() {
       {/* Brand */}
       <div className="flex items-center gap-2 px-3 mb-8">
         <div className="flex items-center justify-center w-8 h-8 rounded-xl bg-brand-500">
-          <Sparkles size={18} className="text-white" />
+          <Sparkles size={18} className="text-primary-foreground" />
         </div>
         <span className="font-display font-bold text-lg text-text-primary">
           NexusAI
@@ -64,7 +63,7 @@ export function Sidebar() {
                     : "font-normal text-text-secondary",
                   isActive
                     ? "hover:bg-surface-overlay"
-                    : "hover:bg-surface-borderSubtle",
+                    : "hover:bg-interactive-ghost-hover",
                   "hover:text-text-primary transition-all duration-150 cursor-pointer"
                 )}
               >

@@ -9,7 +9,7 @@ export function Label({
     <label
       data-slot="label"
       className={cn(
-        "block text-sm text-text-secondary transition-colors has-[:enabled]:cursor-pointer has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-70",
+        "block text-sm text-text-secondary transition-colors [&[for]:not(:has(+:disabled)):not(:has(:disabled))]:cursor-pointer has-[:enabled:not([aria-disabled='true'])]:cursor-pointer has-[+:enabled:not([aria-disabled='true'])]:cursor-pointer has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-70 has-[+:disabled]:cursor-not-allowed has-[+:disabled]:opacity-70",
         className,
       )}
       {...props}

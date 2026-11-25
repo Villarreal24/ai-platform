@@ -12,21 +12,21 @@ export type ButtonVariant =
 export type ButtonSize = "default" | "sm" | "lg" | "icon";
 
 const BUTTON_BASE_CLASSES =
-  "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors duration-150 enabled:hover:cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors duration-150 not-disabled:not-aria-disabled:hover:cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
 
 const BUTTON_VARIANT_CLASSES: Record<ButtonVariant, string> = {
   default:
-    "bg-primary text-text-primary enabled:hover:bg-primary-hover enabled:active:bg-primary-active",
+    "bg-primary text-primary-foreground not-disabled:not-aria-disabled:hover:bg-primary-hover not-disabled:not-aria-disabled:active:bg-primary-active",
   secondary:
-    "border border-surface-border bg-secondary text-secondary-foreground enabled:hover:bg-secondary-hover",
+    "border border-surface-border bg-secondary text-secondary-foreground not-disabled:not-aria-disabled:hover:bg-secondary-hover",
   outline:
-    "border border-surface-border bg-surface-raised text-text-primary enabled:hover:bg-interactive-surface-hover",
+    "border border-surface-border bg-surface-raised text-text-primary not-disabled:not-aria-disabled:hover:bg-interactive-surface-hover",
   ghost:
-    "bg-transparent text-text-secondary enabled:hover:bg-interactive-ghost-hover enabled:hover:text-text-primary",
+    "bg-transparent text-text-secondary not-disabled:not-aria-disabled:hover:bg-interactive-ghost-hover not-disabled:not-aria-disabled:hover:text-text-primary",
   destructive:
-    "bg-destructive text-destructive-foreground enabled:hover:bg-destructive-hover",
+    "bg-destructive text-destructive-foreground not-disabled:not-aria-disabled:hover:bg-destructive-hover",
   "destructive-outline":
-    "border border-destructive/30 bg-destructive-subtle text-error-400 enabled:hover:bg-destructive-subtle-hover",
+    "border border-destructive/30 bg-destructive-subtle text-error-400 not-disabled:not-aria-disabled:hover:bg-destructive-subtle-hover",
 };
 
 const BUTTON_SIZE_CLASSES: Record<ButtonSize, string> = {

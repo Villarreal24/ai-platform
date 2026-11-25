@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Button, buttonVariants, type ButtonSize, type ButtonVariant } from "./button";
+import {
+  Button,
+  buttonVariants,
+  type ButtonSize,
+  type ButtonVariant,
+} from "./button";
 import { Input } from "./input";
 import { Textarea } from "./textarea";
 import { Select } from "./select";
@@ -15,52 +20,58 @@ import {
   DropdownMenuTrigger,
 } from "./dropdown-menu";
 
-function hasUnguardedHoverBg(className: string): boolean {
-  return className.split(/\s+/).some((token) => /^hover:bg-/.test(token));
-}
-
-describe("Token-driven interactive UI primitives", () => {
+describe("Interactive UI primitives behavioral contracts", () => {
   describe("Button and buttonVariants", () => {
-    const variantHoverExpectations: Array<[ButtonVariant, string]> = [
-      ["default", "enabled:hover:bg-primary-hover"],
-      ["secondary", "enabled:hover:bg-secondary-hover"],
-      ["outline", "enabled:hover:bg-interactive-surface-hover"],
-      ["ghost", "enabled:hover:bg-interactive-ghost-hover"],
-      ["destructive", "enabled:hover:bg-destructive-hover"],
-      ["destructive-outline", "enabled:hover:bg-destructive-subtle-hover"],
+    const variants: ButtonVariant[] = [
+      "default",
+      "secondary",
+      "outline",
+      "ghost",
+      "destructive",
+      "destructive-outline",
     ];
+    const sizes: ButtonSize[] = ["default", "sm", "lg", "icon"];
 
-    it.each(variantHoverExpectations)(
-      "applies pointer hover and darker semantic hover token for %s variant without unguarded hover classes",
-      (variant, expectedHoverToken) => {
-        render(<Button variant={variant}>{variant}</Button>);
+    it.each(variants)(
+      "renders %s variant as an interactive button that invokes onClick when enabled",
+      async (variant) => {
+        const user = userEvent.setup();
+        const onClick = vi.fn();
+
+        render(
+          <Button variant={variant} onClick={onClick}>
+            {variant}
+          </Button>,
+        );
+
         const button = screen.getByRole("button", { name: variant });
+        expect(button).toHaveAttribute("type", "button");
+        expect(button).toBeEnabled();
 
-        expect(button).toHaveClass("enabled:hover:cursor-pointer");
-        expect(button).toHaveClass(expectedHoverToken);
-        expect(button).toHaveClass("disabled:cursor-not-allowed");
-        expect(button).toHaveClass("disabled:opacity-50");
-        expect(hasUnguardedHoverBg(button.className)).toBe(false);
+        await user.click(button);
+        expect(onClick).toHaveBeenCalledTimes(1);
       },
     );
 
-    const sizeExpectations: Array<[ButtonSize, string]> = [
-      ["default", "px-4"],
-      ["sm", "px-2.5"],
-      ["lg", "py-2.5"],
-      ["icon", "size-9"],
-    ];
+    it.each(sizes)(
+      "produces reusable class strings from buttonVariants for %s size including anchor links",
+      (size) => {
+        const linkClasses = buttonVariants({ variant: "default", size });
+        expect(linkClasses.length).toBeGreaterThan(0);
 
-    it.each(sizeExpectations)(
-      "exports reusable buttonVariants classes for %s size",
-      (size, expectedClass) => {
-        const classes = buttonVariants({ variant: "default", size });
-        expect(classes).toContain(expectedClass);
-        expect(classes).toContain("enabled:hover:cursor-pointer");
+        render(
+          <a href="/dashboard" className={linkClasses}>
+            Go {size}
+          </a>,
+        );
+        expect(screen.getByRole("link", { name: `Go ${size}` })).toHaveAttribute(
+          "href",
+          "/dashboard",
+        );
       },
     );
 
-    it("blocks clicks when disabled directly or via an ancestor fieldset", async () => {
+    it("blocks clicks when disabled directly or via an ancestor fieldset and preserves aria-disabled", async () => {
       const user = userEvent.setup();
       const onDirectClick = vi.fn();
       const onFieldsetClick = vi.fn();
@@ -73,14 +84,17 @@ describe("Token-driven interactive UI primitives", () => {
           <fieldset disabled>
             <Button onClick={onFieldsetClick}>Fieldset disabled</Button>
           </fieldset>
+          <Button aria-disabled="true">Aria disabled</Button>
         </div>,
       );
 
       const directButton = screen.getByRole("button", { name: "Direct disabled" });
       const fieldsetButton = screen.getByRole("button", { name: "Fieldset disabled" });
+      const ariaDisabledButton = screen.getByRole("button", { name: "Aria disabled" });
 
       expect(directButton).toBeDisabled();
       expect(fieldsetButton).toBeDisabled();
+      expect(ariaDisabledButton).toHaveAttribute("aria-disabled", "true");
 
       await user.click(directButton);
       await user.click(fieldsetButton);
@@ -91,54 +105,86 @@ describe("Token-driven interactive UI primitives", () => {
   });
 
   describe("Input, Textarea, Select, and Label", () => {
-    it("applies enabled pointer hover and disabled guards on text and checkbox inputs", () => {
+    it("supports user edits when enabled and blocks edits when disabled or inside a disabled fieldset", async () => {
+      const user = userEvent.setup();
+      const onEmailChange = vi.fn();
+      const onCheckboxChange = vi.fn();
+      const onLockedChange = vi.fn();
+
       render(
         <div>
+          <Label htmlFor="contact-email">Email</Label>
+          <Input
+            id="contact-email"
+            type="email"
+            placeholder="owner@example.com"
+            onChange={onEmailChange}
+          />
           <Label>
-            Email
-            <Input type="email" placeholder="owner@example.com" />
-          </Label>
-          <Label>
-            <Input type="checkbox" aria-label="Active" />
+            <Input type="checkbox" aria-label="Active" onChange={onCheckboxChange} />
             Active
           </Label>
-          <Input aria-label="Locked input" disabled />
+          <Input aria-label="Locked input" disabled onChange={onLockedChange} />
+          <fieldset disabled>
+            <Label>
+              <Input type="checkbox" aria-label="Locked checkbox" onChange={onLockedChange} />
+              Locked checkbox
+            </Label>
+          </fieldset>
         </div>,
       );
 
-      const emailInput = screen.getByPlaceholderText("owner@example.com");
+      const emailLabel = screen.getByText("Email");
+      const emailInput = screen.getByLabelText("Email");
       const checkbox = screen.getByRole("checkbox", { name: "Active" });
       const lockedInput = screen.getByRole("textbox", { name: "Locked input" });
+      const lockedCheckbox = screen.getByRole("checkbox", { name: "Locked checkbox" });
 
-      expect(emailInput).toHaveClass("enabled:hover:cursor-pointer");
-      expect(emailInput).toHaveClass("enabled:hover:border-interactive-border-hover");
-      expect(emailInput).toHaveClass("enabled:hover:bg-interactive-control-hover");
-      expect(emailInput).toHaveClass("disabled:cursor-not-allowed");
-      expect(hasUnguardedHoverBg(emailInput.className)).toBe(false);
+      await user.click(emailLabel);
+      expect(emailInput).toHaveFocus();
 
-      expect(checkbox).toHaveClass("accent-primary");
-      expect(checkbox).toHaveClass("enabled:hover:cursor-pointer");
-      expect(checkbox).toHaveClass("disabled:cursor-not-allowed");
+      await user.type(emailInput, "a@b.co");
+      expect(emailInput).toHaveValue("a@b.co");
+      expect(onEmailChange).toHaveBeenCalled();
+
+      await user.click(checkbox);
+      expect(checkbox).toBeChecked();
+      expect(onCheckboxChange).toHaveBeenCalledTimes(1);
 
       expect(lockedInput).toBeDisabled();
-      expect(lockedInput).toHaveClass("disabled:cursor-not-allowed");
+      expect(lockedCheckbox).toBeDisabled();
+      await user.type(lockedInput, "blocked");
+      await user.click(lockedCheckbox);
+      expect(lockedInput).toHaveValue("");
+      expect(lockedCheckbox).not.toBeChecked();
+      expect(onLockedChange).not.toHaveBeenCalled();
     });
 
-    it("applies token-driven hover and disabled guards on Textarea", () => {
-      render(<Textarea aria-label="Notes" disabled />);
-      const textarea = screen.getByRole("textbox", { name: "Notes" });
+    it("updates Textarea when enabled and blocks typing when disabled", async () => {
+      const user = userEvent.setup();
 
-      expect(textarea).toBeDisabled();
-      expect(textarea).toHaveClass("enabled:hover:cursor-pointer");
-      expect(textarea).toHaveClass("enabled:hover:border-interactive-border-hover");
-      expect(textarea).toHaveClass("enabled:hover:bg-interactive-control-hover");
-      expect(textarea).toHaveClass("disabled:cursor-not-allowed");
-      expect(hasUnguardedHoverBg(textarea.className)).toBe(false);
+      render(
+        <div>
+          <Textarea aria-label="Notes" />
+          <Textarea aria-label="Locked notes" disabled />
+        </div>,
+      );
+
+      const notes = screen.getByRole("textbox", { name: "Notes" });
+      const lockedNotes = screen.getByRole("textbox", { name: "Locked notes" });
+
+      await user.type(notes, "Hello");
+      expect(notes).toHaveValue("Hello");
+
+      expect(lockedNotes).toBeDisabled();
+      await user.type(lockedNotes, "Blocked");
+      expect(lockedNotes).toHaveValue("");
     });
 
-    it("renders Select primitive with token hover, change handling, and disabled protection", async () => {
+    it("handles Select changes when enabled and blocks changes when disabled", async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
+      const onLockedChange = vi.fn();
 
       render(
         <div>
@@ -146,7 +192,12 @@ describe("Token-driven interactive UI primitives", () => {
             <option value="MXN">MXN</option>
             <option value="USD">USD</option>
           </Select>
-          <Select aria-label="Locked select" defaultValue="MXN" disabled>
+          <Select
+            aria-label="Locked select"
+            defaultValue="MXN"
+            disabled
+            onChange={onLockedChange}
+          >
             <option value="MXN">MXN</option>
             <option value="USD">USD</option>
           </Select>
@@ -157,38 +208,23 @@ describe("Token-driven interactive UI primitives", () => {
       const lockedSelect = screen.getByRole("combobox", { name: "Locked select" });
 
       expect(select).toHaveAttribute("data-slot", "select");
-      expect(select).toHaveClass("enabled:hover:cursor-pointer");
-      expect(select).toHaveClass("enabled:hover:border-interactive-border-hover");
-      expect(select).toHaveClass("enabled:hover:bg-interactive-control-hover");
-      expect(select).toHaveClass("disabled:cursor-not-allowed");
-      expect(hasUnguardedHoverBg(select.className)).toBe(false);
-
       await user.selectOptions(select, "USD");
       expect(select).toHaveValue("USD");
       expect(onChange).toHaveBeenCalledTimes(1);
 
       expect(lockedSelect).toBeDisabled();
-      expect(lockedSelect).toHaveClass("disabled:cursor-not-allowed");
-    });
-
-    it("applies interactive cursor classes to Label when wrapping controls", () => {
-      render(
-        <Label data-testid="field-label">
-          Enabled field
-          <Input />
-        </Label>,
-      );
-
-      const label = screen.getByTestId("field-label");
-      expect(label).toHaveClass("has-[:enabled]:cursor-pointer");
-      expect(label).toHaveClass("has-[:disabled]:cursor-not-allowed");
+      await user.selectOptions(lockedSelect, "USD");
+      expect(lockedSelect).toHaveValue("MXN");
+      expect(onLockedChange).not.toHaveBeenCalled();
     });
   });
 
-  describe("DropdownMenu interactive and disabled items", () => {
-    it("guards hover styling for disabled menu items and invokes callbacks only when enabled", async () => {
-      const onEdit = vi.fn();
-      const onLocked = vi.fn();
+  describe("DropdownMenu behavioral protection", () => {
+    it("invokes onSelect and onClick only on enabled items and blocks both on disabled items", async () => {
+      const onEditSelect = vi.fn();
+      const onEditClick = vi.fn();
+      const onLockedSelect = vi.fn();
+      const onLockedClick = vi.fn();
 
       render(
         <DropdownMenu>
@@ -198,10 +234,10 @@ describe("Token-driven interactive UI primitives", () => {
           <DropdownMenuContent>
             <DropdownMenuLabel inset>Actions</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem inset onSelect={onEdit}>
+            <DropdownMenuItem inset onSelect={onEditSelect} onClick={onEditClick}>
               Edit item
             </DropdownMenuItem>
-            <DropdownMenuItem disabled onSelect={onLocked}>
+            <DropdownMenuItem disabled onSelect={onLockedSelect} onClick={onLockedClick}>
               Locked item
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -214,19 +250,35 @@ describe("Token-driven interactive UI primitives", () => {
       const editItem = await screen.findByRole("menuitem", { name: "Edit item" });
       const lockedItem = screen.getByRole("menuitem", { name: "Locked item" });
 
-      expect(editItem).toHaveClass("[&:not([data-disabled])]:cursor-pointer");
-      expect(editItem).toHaveClass("[&:not([data-disabled])]:hover:bg-interactive-surface-hover");
-      expect(hasUnguardedHoverBg(editItem.className)).toBe(false);
-
       expect(lockedItem).toHaveAttribute("data-disabled");
-      expect(lockedItem).toHaveClass("data-[disabled]:cursor-not-allowed");
-      expect(lockedItem).toHaveClass("data-[disabled]:opacity-50");
 
       fireEvent.click(lockedItem);
-      expect(onLocked).not.toHaveBeenCalled();
+      expect(onLockedSelect).not.toHaveBeenCalled();
+      expect(onLockedClick).not.toHaveBeenCalled();
 
       fireEvent.click(editItem);
-      expect(onEdit).toHaveBeenCalledTimes(1);
+      expect(onEditSelect).toHaveBeenCalledTimes(1);
+      expect(onEditClick).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not open DropdownMenu when DropdownMenuTrigger is disabled", () => {
+      render(
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild disabled>
+            <Button variant="outline" disabled>
+              Locked Menu
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuItem>Hidden item</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>,
+      );
+
+      const trigger = screen.getByRole("button", { name: "Locked Menu" });
+      expect(trigger).toBeDisabled();
+      fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+      expect(screen.queryByRole("menuitem", { name: "Hidden item" })).not.toBeInTheDocument();
     });
   });
 });

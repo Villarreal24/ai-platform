@@ -40,9 +40,9 @@ export function UserMenu({ displayName, email, initials }: UserMenuProps) {
         <Button
           size="icon"
           aria-label="User profile menu"
-          className="rounded-full bg-primary-hover text-text-primary enabled:hover:bg-primary-active focus-visible:ring-offset-2 focus-visible:ring-offset-surface-raised"
+          className="rounded-full bg-primary-hover text-primary-foreground not-disabled:not-aria-disabled:hover:bg-primary-active focus-visible:ring-offset-2 focus-visible:ring-offset-surface-raised"
         >
-          <span className="text-sm font-semibold text-text-primary">{initials}</span>
+          <span className="text-sm font-semibold text-primary-foreground">{initials}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
@@ -64,7 +64,7 @@ export function UserMenu({ displayName, email, initials }: UserMenuProps) {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={handleSignOut}
-          className="text-error-400 [&:not([data-disabled])]:hover:text-error-300 focus:text-error-300"
+          className="text-error-400 [&:not([data-disabled])]:hover:text-error-300 [&:not([data-disabled])]:focus:text-error-300"
         >
           <LogOut size={15} />
           <span>Sign out</span>
