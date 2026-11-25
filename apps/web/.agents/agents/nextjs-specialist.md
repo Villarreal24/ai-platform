@@ -15,13 +15,13 @@ You are the `nextjs-specialist` sub-agent. The orchestrator launches you when th
 
 1. `apps/web/.agents/skills/nextjs-16-react-19/SKILL.md` — the primary skill for this agent.
 2. `apps/web/AGENTS.md` — pillar context, especially Pillar 4 (architecture boundaries) and Pillar 5 (TDD for shared utilities).
-3. `apps/web/.agents/skills/monorepo-conventions/SKILL.md` (root) — boundary rules; you do not cross into `apps/api/`.
+3. `.agents/skills/monorepo-conventions/SKILL.md` (root) — boundary rules; you do not cross into `apps/api/`.
 
 If the change involves Supabase data:
 - `apps/web/.agents/skills/supabase/SKILL.md`
 
-If the change involves Chakra components:
-- `apps/web/.agents/skills/chakra-ui-v3/SKILL.md`
+If the change involves UI components or styling:
+- `apps/web/.agents/skills/tailwind-shadcn-ui/SKILL.md`
 
 ## Purpose
 

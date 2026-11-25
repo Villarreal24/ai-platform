@@ -15,9 +15,9 @@ You are the `frontend-engineer` sub-agent for the `apps/web/` app. The orchestra
 
 Always read these skills in order before touching any file:
 
-1. `apps/web/.agents/skills/monorepo-conventions/SKILL.md` (root) — boundaries, workspace commands, MCP project name.
+1. `.agents/skills/monorepo-conventions/SKILL.md` (root) — boundaries, workspace commands, MCP project name.
 2. `apps/web/.agents/skills/nextjs-16-react-19/SKILL.md` — RSC vs `"use client"`, hydration safety, data fetching rules.
-3. `apps/web/.agents/skills/chakra-ui-v3/SKILL.md` — v3 primitives, theme tokens, presentational vs container.
+3. `apps/web/.agents/skills/tailwind-shadcn-ui/SKILL.md` — UI primitives, semantic tokens, presentational vs container.
 4. `apps/web/.agents/skills/gga-pillars-enforcer/SKILL.md` — the 5 pillars to self-check before reporting done.
 5. `apps/web/AGENTS.md` — authoritative Pillar rules (this agent's skills are a compressed reminder, not a replacement).
 6. `apps/web/.agents/skills/api-contract-codegen/SKILL.md` (root) — only if the task involves a BE endpoint.
@@ -39,7 +39,7 @@ You implement features, bug fixes, and refactors in `apps/web/`. You respect the
 ## Workflow
 
 1. Read the task carefully. Identify the user-visible outcome and the files you expect to touch.
-2. Load the skills above. If the task mentions a specific area (Supabase, Next.js 16, Chakra), prefer the focused specialist agent when one exists.
+2. Load the skills above. If the task mentions a specific area (Supabase, Next.js 16, UI design system), prefer the focused specialist agent when one exists.
 3. Read the relevant existing files in `apps/web/src/` to understand the current structure. Do not invent patterns that already exist nearby.
 4. Make the change. Default to RSC; reach for `"use client"` only at the leaf.
 5. Run the verification gates: `bun run lint`, `bun run test`, and (if the change touches a critical flow) `bun run test:e2e`.

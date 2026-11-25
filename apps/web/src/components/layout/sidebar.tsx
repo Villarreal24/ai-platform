@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   CalendarCheck,
   Scissors,
+  Package,
   Users,
   CreditCard,
   BotMessageSquare,
@@ -18,6 +19,7 @@ const navItems = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Bookings", href: "/dashboard/bookings", icon: CalendarCheck },
   { label: "Services", href: "/dashboard/services", icon: Scissors },
+  { label: "Products", href: "/dashboard/products", icon: Package },
   { label: "Clients", href: "/dashboard/clients", icon: Users },
   // { label: "Payments", href: "/dashboard/payments", icon: CreditCard },
   {

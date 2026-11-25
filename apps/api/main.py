@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from ai_platform_api.config import settings
 from ai_platform_api.errors import register_error_handlers
@@ -14,6 +14,7 @@ from ai_platform_api.routers import (
     health,
     integrations,
     payments,
+    products,
     services,
     webhooks,
     workspaces,
@@ -44,8 +45,10 @@ register_error_handlers(app)
 
 
 @app.get("/", include_in_schema=False)
-async def root() -> RedirectResponse:
-    """Redirect root path to interactive API documentation."""
+async def root() -> Response:
+    """Identify the service when interactive API documentation is disabled."""
+    if settings.app_env == "production":
+        return JSONResponse({"service": "ai-platform-api"})
     return RedirectResponse(url="/docs")
 
 
@@ -55,6 +58,7 @@ app.include_router(health.router)
 # Mount Tier 1 routers (tenant / RLS enforced)
 app.include_router(workspaces.router)
 app.include_router(services.router)
+app.include_router(products.router)
 app.include_router(bookings.router)
 app.include_router(clients.router)
 app.include_router(ai_events.router)
