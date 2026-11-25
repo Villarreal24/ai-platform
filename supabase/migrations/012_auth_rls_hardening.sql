@@ -1,0 +1,371 @@
+-- ═══════════════════════════════════════════════════════════════════════════
+-- 012_auth_rls_hardening.sql
+-- Additive multi-tenant RLS & SECURITY DEFINER hardening:
+--   1. Centralized SECURITY DEFINER membership helper (SET search_path = '').
+--   2. Refactor RLS policies to eliminate recursive workspace_members queries,
+--      wrap (SELECT auth.jwt()), and block tenant forgery of admin.* ai_events.
+--   3. Pin SET search_path = '' and remove deprecated auth.role() across
+--      auth/provisioning triggers and SECURITY DEFINER functions.
+--   4. Add missing dedicated B-tree indexes on RLS workspace_id & FK columns.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+BEGIN;
+
+-- 1. Centralized SECURITY DEFINER membership helper (InitPlan-friendly, non-recursive)
+CREATE OR REPLACE FUNCTION public.is_workspace_member(
+  p_workspace_id UUID,
+  p_roles TEXT[] DEFAULT NULL
+)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.workspace_members AS wm
+    WHERE wm.workspace_id = p_workspace_id
+      AND wm.user_id = (SELECT auth.uid())
+      AND (p_roles IS NULL OR wm.role = ANY(p_roles))
+  );
+$$;
+
+REVOKE ALL ON FUNCTION public.is_workspace_member(UUID, TEXT[])
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.is_workspace_member(UUID, TEXT[])
+  TO authenticated, service_role;
+
+-- 2. Ensure ai_events.type exists across minimal test shims and harden RLS policies
+ALTER TABLE public.ai_events
+  ADD COLUMN IF NOT EXISTS type TEXT;
+
+-- workspace_members: remove recursive self-reference on INSERT
+ALTER POLICY "workspace_members_insert" ON public.workspace_members
+  WITH CHECK (public.is_workspace_member(workspace_id, ARRAY['owner', 'admin']));
+
+-- workspaces
+ALTER POLICY "workspaces_select" ON public.workspaces
+  USING (public.is_workspace_member(id, NULL));
+
+ALTER POLICY "workspaces_update" ON public.workspaces
+  USING (public.is_workspace_member(id, ARRAY['owner', 'admin']))
+  WITH CHECK (public.is_workspace_member(id, ARRAY['owner', 'admin']));
+
+-- workspace_invitations: wrap auth.jwt() inside (SELECT auth.jwt()) for InitPlan caching
+ALTER POLICY "workspace_invitations_select" ON public.workspace_invitations
+  USING (
+    pg_catalog.lower(email) = pg_catalog.lower(
+      coalesce((SELECT auth.jwt()) ->> 'email', '')
+    )
+    OR public.is_workspace_member(workspace_id, ARRAY['owner', 'admin'])
+  );
+
+-- clients
+ALTER POLICY "clients_select" ON public.clients
+  USING (public.is_workspace_member(workspace_id, NULL));
+ALTER POLICY "clients_insert" ON public.clients
+  WITH CHECK (public.is_workspace_member(workspace_id, NULL));
+ALTER POLICY "clients_update" ON public.clients
+  USING (public.is_workspace_member(workspace_id, NULL))
+  WITH CHECK (public.is_workspace_member(workspace_id, NULL));
+
+-- bookings
+ALTER POLICY "bookings_select" ON public.bookings
+  USING (public.is_workspace_member(workspace_id, NULL));
+ALTER POLICY "bookings_insert" ON public.bookings
+  WITH CHECK (public.is_workspace_member(workspace_id, NULL));
+ALTER POLICY "bookings_update" ON public.bookings
+  USING (public.is_workspace_member(workspace_id, NULL))
+  WITH CHECK (public.is_workspace_member(workspace_id, NULL));
+
+-- payments
+ALTER POLICY "payments_select" ON public.payments
+  USING (public.is_workspace_member(workspace_id, NULL));
+
+-- ai_events: block regular tenant members from forging admin.* audit records
+ALTER POLICY "ai_events_select" ON public.ai_events
+  USING (public.is_workspace_member(workspace_id, NULL));
+ALTER POLICY "ai_events_insert" ON public.ai_events
+  WITH CHECK (
+    public.is_workspace_member(workspace_id, NULL)
+    AND coalesce(pg_catalog.lower(type), '') NOT LIKE 'admin.%'
+  );
+
+-- integrations
+ALTER POLICY "integrations_select" ON public.integrations
+  USING (public.is_workspace_member(workspace_id, NULL));
+
+-- services
+ALTER POLICY "services_select" ON public.services
+  USING (public.is_workspace_member(workspace_id, NULL));
+ALTER POLICY "services_insert" ON public.services
+  WITH CHECK (public.is_workspace_member(workspace_id, ARRAY['owner', 'admin']));
+ALTER POLICY "services_update" ON public.services
+  USING (public.is_workspace_member(workspace_id, ARRAY['owner', 'admin']))
+  WITH CHECK (public.is_workspace_member(workspace_id, ARRAY['owner', 'admin']));
+
+-- 3. Harden guard_workspaces_admin_columns(): SET search_path = '' & replace deprecated auth.role()
+CREATE OR REPLACE FUNCTION public.guard_workspaces_admin_columns()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF current_user NOT IN ('postgres', 'supabase_admin', 'service_role')
+     AND coalesce((SELECT auth.jwt()) ->> 'role', '') <> 'service_role'
+  THEN
+    IF NEW.slug IS DISTINCT FROM OLD.slug
+       OR NEW.plan IS DISTINCT FROM OLD.plan
+       OR NEW.is_active IS DISTINCT FROM OLD.is_active
+       OR NEW.ai_interactions_used IS DISTINCT FROM OLD.ai_interactions_used
+       OR NEW.ai_interactions_limit IS DISTINCT FROM OLD.ai_interactions_limit
+       OR NEW.suspended_at IS DISTINCT FROM OLD.suspended_at
+       OR NEW.suspended_reason IS DISTINCT FROM OLD.suspended_reason
+    THEN
+      RAISE EXCEPTION 'Insufficient privileges to modify protected workspace columns'
+        USING ERRCODE = '42501';
+    END IF;
+  END IF;
+
+  NEW.updated_at := pg_catalog.now();
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.guard_workspaces_admin_columns() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.guard_workspaces_admin_columns() TO authenticated, service_role;
+
+-- 4. Pin SET search_path = '' across SECURITY DEFINER RPCs & booking trigger
+CREATE OR REPLACE FUNCTION public.get_auth_user_id_by_email(p_email TEXT)
+RETURNS UUID
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT id
+  FROM auth.users
+  WHERE pg_catalog.lower(email) = pg_catalog.lower(pg_catalog.btrim(p_email))
+  ORDER BY created_at ASC
+  LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION public.claim_workspace_invitation(
+  p_user_id UUID,
+  p_email TEXT
+)
+RETURNS TABLE (
+  workspace_id UUID,
+  workspace_name TEXT,
+  role TEXT,
+  is_active BOOLEAN,
+  plan TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_inv RECORD;
+BEGIN
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(p_user_id::text));
+
+  RETURN QUERY
+  SELECT w.id, w.name, wm.role, coalesce(w.is_active, true), coalesce(w.plan, 'starter')
+  FROM public.workspace_members wm
+  JOIN public.workspaces w ON w.id = wm.workspace_id
+  WHERE wm.user_id = p_user_id
+  ORDER BY wm.created_at ASC
+  LIMIT 1;
+
+  IF FOUND THEN
+    RETURN;
+  END IF;
+
+  IF nullif(pg_catalog.btrim(p_email), '') IS NULL THEN
+    RETURN;
+  END IF;
+
+  SELECT wi.id, wi.workspace_id, wi.role
+  INTO v_inv
+  FROM public.workspace_invitations wi
+  WHERE pg_catalog.lower(wi.email) = pg_catalog.lower(pg_catalog.btrim(p_email))
+    AND wi.status = 'pending'
+  ORDER BY wi.created_at ASC
+  LIMIT 1
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+
+  INSERT INTO public.workspace_members (workspace_id, user_id, role)
+  VALUES (v_inv.workspace_id, p_user_id, v_inv.role)
+  ON CONFLICT (workspace_id, user_id) DO NOTHING;
+
+  UPDATE public.workspace_invitations
+  SET status = 'accepted',
+      accepted_by = p_user_id,
+      accepted_at = pg_catalog.now(),
+      updated_at = pg_catalog.now()
+  WHERE id = v_inv.id;
+
+  RETURN QUERY
+  SELECT w.id, w.name, v_inv.role, coalesce(w.is_active, true), coalesce(w.plan, 'starter')
+  FROM public.workspaces w
+  WHERE w.id = v_inv.workspace_id;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.ensure_auto_provisioned_workspace(
+  p_user_id UUID,
+  p_email TEXT
+)
+RETURNS TABLE (
+  workspace_id UUID,
+  workspace_name TEXT,
+  role TEXT,
+  is_active BOOLEAN,
+  plan TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_ws_id UUID;
+  v_ws_name TEXT;
+  v_clean_email TEXT;
+BEGIN
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(p_user_id::text));
+
+  RETURN QUERY
+  SELECT w.id, w.name, wm.role, coalesce(w.is_active, true), coalesce(w.plan, 'starter')
+  FROM public.workspace_members wm
+  JOIN public.workspaces w ON w.id = wm.workspace_id
+  WHERE wm.user_id = p_user_id
+  ORDER BY wm.created_at ASC
+  LIMIT 1;
+
+  IF FOUND THEN
+    RETURN;
+  END IF;
+
+  v_clean_email := nullif(pg_catalog.btrim(p_email), '');
+  v_ws_name := CASE
+    WHEN v_clean_email IS NOT NULL THEN v_clean_email || '''s workspace'
+    ELSE 'My Workspace'
+  END;
+
+  INSERT INTO public.workspaces (name)
+  VALUES (v_ws_name)
+  RETURNING id INTO v_ws_id;
+
+  INSERT INTO public.workspace_members (workspace_id, user_id, role)
+  VALUES (v_ws_id, p_user_id, 'owner')
+  ON CONFLICT (workspace_id, user_id) DO NOTHING;
+
+  RETURN QUERY
+  SELECT w.id, w.name, 'owner'::TEXT, coalesce(w.is_active, true), coalesce(w.plan, 'starter')
+  FROM public.workspaces w
+  WHERE w.id = v_ws_id;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.guard_booking_service_snapshot()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_service public.services%ROWTYPE;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.idempotency_key IS NOT NULL THEN
+      NEW.idempotency_key := pg_catalog.btrim(NEW.idempotency_key);
+    END IF;
+
+    IF NEW.service_id IS NOT NULL THEN
+      SELECT *
+      INTO v_service
+      FROM public.services s
+      WHERE s.id = NEW.service_id
+        AND s.workspace_id = NEW.workspace_id
+      FOR SHARE;
+
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Service % not found in workspace', NEW.service_id
+          USING ERRCODE = 'P0002', DETAIL = 'service_not_found';
+      END IF;
+
+      IF v_service.deleted_at IS NOT NULL OR NOT v_service.is_active THEN
+        RAISE EXCEPTION 'Cannot create a booking for a retired or inactive service'
+          USING ERRCODE = 'P0001', DETAIL = 'service_unavailable';
+      END IF;
+
+      NEW.title := coalesce(nullif(pg_catalog.btrim(NEW.title), ''), v_service.name);
+      NEW.service_name_snapshot := v_service.name;
+      NEW.service_price_snapshot := v_service.price;
+      NEW.service_currency_snapshot := v_service.currency;
+      NEW.service_duration_minutes_snapshot := v_service.duration_minutes;
+    ELSIF NEW.service_name_snapshot IS NOT NULL
+       OR NEW.service_price_snapshot IS NOT NULL
+       OR NEW.service_currency_snapshot IS NOT NULL
+       OR NEW.service_duration_minutes_snapshot IS NOT NULL
+    THEN
+      RAISE EXCEPTION 'Booking service snapshots require a valid service_id'
+        USING ERRCODE = '42501';
+    END IF;
+
+    RETURN NEW;
+  END IF;
+
+  IF NEW.service_id IS DISTINCT FROM OLD.service_id
+     OR NEW.service_name_snapshot IS DISTINCT FROM OLD.service_name_snapshot
+     OR NEW.service_price_snapshot IS DISTINCT FROM OLD.service_price_snapshot
+     OR NEW.service_currency_snapshot IS DISTINCT FROM OLD.service_currency_snapshot
+     OR NEW.service_duration_minutes_snapshot IS DISTINCT FROM OLD.service_duration_minutes_snapshot
+  THEN
+    RAISE EXCEPTION 'Booking service references and snapshots are immutable'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF NEW.idempotency_key IS DISTINCT FROM OLD.idempotency_key
+     OR NEW.idempotency_request_hash IS DISTINCT FROM OLD.idempotency_request_hash
+  THEN
+    RAISE EXCEPTION 'Booking idempotency metadata is immutable'
+      USING ERRCODE = '42501';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_auth_user_id_by_email(TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_auth_user_id_by_email(TEXT) TO service_role;
+
+REVOKE ALL ON FUNCTION public.claim_workspace_invitation(UUID, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_workspace_invitation(UUID, TEXT) TO service_role;
+
+REVOKE ALL ON FUNCTION public.ensure_auto_provisioned_workspace(UUID, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.ensure_auto_provisioned_workspace(UUID, TEXT) TO service_role;
+
+REVOKE ALL ON FUNCTION public.guard_booking_service_snapshot() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.guard_booking_service_snapshot() TO authenticated, service_role;
+
+-- 5. Add missing dedicated B-tree indexes on RLS workspace_id & FK columns
+CREATE INDEX IF NOT EXISTS idx_clients_workspace_id
+  ON public.clients (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_bookings_workspace_id
+  ON public.bookings (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_payments_workspace_id
+  ON public.payments (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_ai_events_workspace_id
+  ON public.ai_events (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_integrations_workspace_id
+  ON public.integrations (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_workspace_invitations_accepted_by
+  ON public.workspace_invitations (accepted_by);
+
+COMMIT;
