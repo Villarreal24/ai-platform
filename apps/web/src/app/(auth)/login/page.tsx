@@ -1,54 +1,85 @@
 "use client";
 
-import { useState } from "react";
-import { createClient } from "@/utils/supabase/client";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Sparkles, Mail, Loader2 } from "lucide-react";
+import { createClient } from "@/utils/supabase/client";
+import { getBrowserAuthCallbackUrl } from "@/utils/supabase/url";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export default function LoginPage(): React.ReactElement {
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  auth_callback_failed:
+    "Your sign-in link or session expired. Please try signing in again.",
+  oauth_provider_error:
+    "Google sign-in was cancelled or failed. Please try again.",
+};
+
+function resolveInitialError(errorParam: string | null): string | null {
+  if (!errorParam) {
+    return null;
+  }
+  return (
+    AUTH_ERROR_MESSAGES[errorParam] ??
+    "Authentication could not be completed. Please try again."
+  );
+}
+
+function LoginForm(): React.ReactElement {
+  const searchParams = useSearchParams();
+  const nextPath = searchParams.get("next");
+  const queryErrorMessage = resolveInitialError(searchParams.get("error"));
+
   const [email, setEmail] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSent, setIsSent] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [submissionError, setSubmissionError] = useState<string | null>(null);
 
-  const supabase = createClient();
+  const errorMessage = submissionError ?? queryErrorMessage;
 
-  const handleGoogleLogin = async () => {
+  const handleGoogleLogin = async (): Promise<void> => {
     try {
       setIsSubmitting(true);
-      setErrorMessage(null);
+      setSubmissionError(null);
+      const supabase = createClient();
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: getBrowserAuthCallbackUrl({ nextPath }),
         },
       });
       if (error) throw error;
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Error with Google sign in");
+      setSubmissionError(
+        err instanceof Error ? err.message : "Error with Google sign in",
+      );
       setIsSubmitting(false);
     }
   };
 
-  const handleMagicLinkLogin = async (e: React.FormEvent) => {
+  const handleMagicLinkLogin = async (
+    e: React.FormEvent<HTMLFormElement>,
+  ): Promise<void> => {
     e.preventDefault();
     if (!email) return;
 
     try {
       setIsSubmitting(true);
-      setErrorMessage(null);
+      setSubmissionError(null);
+      const supabase = createClient();
       const { error } = await supabase.auth.signInWithOtp({
         email,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: getBrowserAuthCallbackUrl({ nextPath }),
         },
       });
       if (error) throw error;
       setIsSent(true);
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Error sending magic link");
+      setSubmissionError(
+        err instanceof Error ? err.message : "Error sending magic link",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -72,7 +103,7 @@ export default function LoginPage(): React.ReactElement {
         {errorMessage && (
           <div
             role="alert"
-            className="rounded-lg border border-error-500/20 bg-error-500/10 p-3 text-sm text-error-400"
+            className="rounded-lg border border-error-500/20 bg-destructive-subtle p-3 text-sm text-error-400"
           >
             {errorMessage}
           </div>
@@ -85,7 +116,9 @@ export default function LoginPage(): React.ReactElement {
               Check your email
             </h3>
             <p className="text-sm text-text-secondary">
-              We sent a magic link to <span className="font-medium text-text-primary">{email}</span>. Click the link to log in.
+              We sent a magic link to{" "}
+              <span className="font-medium text-text-primary">{email}</span>.
+              Click the link to log in.
             </p>
           </div>
         ) : (
@@ -97,7 +130,7 @@ export default function LoginPage(): React.ReactElement {
               size="lg"
               className="w-full gap-3"
             >
-              <svg className="h-4 w-4" viewBox="0 0 24 24">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   fill="currentColor"
                   d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -123,13 +156,18 @@ export default function LoginPage(): React.ReactElement {
                 <div className="w-full border-t border-surface-borderSubtle" />
               </div>
               <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-surface-raised px-2 text-text-muted">Or with email</span>
+                <span className="bg-surface-raised px-2 text-text-muted">
+                  Or with email
+                </span>
               </div>
             </div>
 
             <form onSubmit={handleMagicLinkLogin} className="space-y-4">
               <div>
-                <Label htmlFor="email" className="text-xs font-medium text-text-secondary">
+                <Label
+                  htmlFor="email"
+                  className="text-xs font-medium text-text-secondary"
+                >
                   Email address
                 </Label>
                 <Input
@@ -161,5 +199,13 @@ export default function LoginPage(): React.ReactElement {
         )}
       </div>
     </div>
+  );
+}
+
+export default function LoginPage(): React.ReactElement {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   );
 }
