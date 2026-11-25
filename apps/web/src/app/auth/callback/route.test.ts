@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const { exchangeCodeForSessionMock, createClientMock } = vi.hoisted(() => ({
   exchangeCodeForSessionMock: vi.fn(),
@@ -12,8 +12,11 @@ vi.mock("@/utils/supabase/server", () => ({
 import { GET } from "./route";
 
 describe("GET /auth/callback", () => {
+  const originalSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    process.env.NEXT_PUBLIC_SITE_URL = "https://app.example.com";
     createClientMock.mockResolvedValue({
       auth: {
         exchangeCodeForSession: exchangeCodeForSessionMock,
@@ -21,7 +24,15 @@ describe("GET /auth/callback", () => {
     });
   });
 
-  it("exchanges PKCE code and redirects to sanitized next path on forwarded production host", async () => {
+  afterEach(() => {
+    if (originalSiteUrl === undefined) {
+      delete process.env.NEXT_PUBLIC_SITE_URL;
+    } else {
+      process.env.NEXT_PUBLIC_SITE_URL = originalSiteUrl;
+    }
+  });
+
+  it("exchanges PKCE code and redirects to sanitized next path on trusted forwarded host", async () => {
     exchangeCodeForSessionMock.mockResolvedValue({ error: null });
 
     const request = new Request(
@@ -43,11 +54,16 @@ describe("GET /auth/callback", () => {
     );
   });
 
-  it("blocks open-redirect payloads in next parameter and falls back to /dashboard", async () => {
+  it("ignores spoofed x-forwarded-host and blocks open-redirect next parameter", async () => {
     exchangeCodeForSessionMock.mockResolvedValue({ error: null });
 
     const request = new Request(
-      "https://app.example.com/auth/callback?code=pkce-123&next=%2F%2Fevil.com",
+      "http://localhost:3000/auth/callback?code=pkce-123&next=%2F%2Fevil.com",
+      {
+        headers: {
+          "x-forwarded-host": "evil.example",
+        },
+      },
     );
 
     const response = await GET(request);
@@ -57,7 +73,8 @@ describe("GET /auth/callback", () => {
     );
   });
 
-  it("redirects failed PKCE exchange to forwarded public origin (never localhost)", async () => {
+  it("logs warning and redirects failed PKCE exchange to canonical public origin (never localhost)", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     exchangeCodeForSessionMock.mockResolvedValue({
       error: new Error("invalid pkce verifier"),
     });
@@ -67,25 +84,49 @@ describe("GET /auth/callback", () => {
       {
         headers: {
           "x-forwarded-host": "app.example.com",
-          "x-forwarded-proto": "https",
         },
       },
     );
 
     const response = await GET(request);
 
+    expect(warnSpy).toHaveBeenCalledWith(
+      "[auth-callback] Failed to exchange OAuth code:",
+      "invalid pkce verifier",
+    );
     expect(response.headers.get("location")).toBe(
       "https://app.example.com/login?error=auth_callback_failed",
     );
+    warnSpy.mockRestore();
   });
 
-  it("forwards OAuth provider errors to /login on forwarded public origin without exchanging code", async () => {
+  it("degrades gracefully on thrown Supabase client error without returning HTTP 500", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    createClientMock.mockRejectedValueOnce(new Error("Supabase timeout"));
+
+    const request = new Request(
+      "https://app.example.com/auth/callback?code=pkce-123",
+    );
+
+    const response = await GET(request);
+
+    expect(warnSpy).toHaveBeenCalledWith(
+      "[auth-callback] Unexpected error during OAuth code exchange:",
+      "Supabase timeout",
+    );
+    expect(response.headers.get("location")).toBe(
+      "https://app.example.com/login?error=auth_callback_failed",
+    );
+    warnSpy.mockRestore();
+  });
+
+  it("forwards OAuth provider errors to /login on canonical public origin without exchanging code", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const request = new Request(
       "http://localhost:3000/auth/callback?error=access_denied",
       {
         headers: {
           "x-forwarded-host": "app.example.com",
-          "x-forwarded-proto": "https",
         },
       },
     );
@@ -96,6 +137,7 @@ describe("GET /auth/callback", () => {
     expect(response.headers.get("location")).toBe(
       "https://app.example.com/login?error=oauth_provider_error",
     );
+    warnSpy.mockRestore();
   });
 
   it("redirects to /login?error=auth_callback_failed when code parameter is missing", async () => {

@@ -100,7 +100,7 @@ function LoginForm(): React.ReactElement {
           </p>
         </div>
 
-        {errorMessage && (
+        {!isSent && errorMessage && (
           <div
             role="alert"
             className="rounded-lg border border-error-500/20 bg-destructive-subtle p-3 text-sm text-error-400"

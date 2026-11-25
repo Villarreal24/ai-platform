@@ -36,8 +36,9 @@ interface MockRequestCookie {
 
 function makeRequest(
   cookies: MockRequestCookie[],
-  pathname = "/dashboard",
+  pathWithQuery = "/dashboard",
 ): NextRequest {
+  const parsed = new URL(`http://localhost:3000${pathWithQuery}`);
   return {
     headers: new Headers(),
     cookies: {
@@ -45,8 +46,10 @@ function makeRequest(
       set: vi.fn(),
     },
     nextUrl: {
-      pathname,
-      clone: () => new URL(`http://localhost:3000${pathname}`),
+      pathname: parsed.pathname,
+      search: parsed.search,
+      searchParams: parsed.searchParams,
+      clone: () => new URL(parsed.toString()),
     },
   } as unknown as NextRequest;
 }
@@ -59,9 +62,23 @@ describe("updateSession proxy middleware", () => {
     }));
   });
 
-  it("awaits auth.getUser and propagates refreshed cookies onto the returned NextResponse", async () => {
+  it("awaits auth.getUser and propagates refreshed cookies onto NextResponse.next()", async () => {
     createServerClientMock.mockImplementationOnce(
-      (_url, _key, options: { cookies: { setAll: (items: { name: string; value: string; options?: Record<string, unknown> }[]) => void } }) => ({
+      (
+        _url,
+        _key,
+        options: {
+          cookies: {
+            setAll: (
+              items: {
+                name: string;
+                value: string;
+                options?: Record<string, unknown>;
+              }[],
+            ) => void;
+          };
+        },
+      ) => ({
         auth: {
           getUser: vi.fn().mockImplementation(async () => {
             await Promise.resolve();
@@ -96,23 +113,67 @@ describe("updateSession proxy middleware", () => {
     expect(redirectMock).not.toHaveBeenCalled();
   });
 
-  it("redirects unauthenticated /dashboard requests to /login?next=... even when stale auth cookies exist", async () => {
-    getUserMock.mockResolvedValueOnce({ data: { user: null }, error: null });
+  it("propagates cleared cookies and preserves deep-link query params without polluting /login", async () => {
+    createServerClientMock.mockImplementationOnce(
+      (
+        _url,
+        _key,
+        options: {
+          cookies: {
+            setAll: (
+              items: {
+                name: string;
+                value: string;
+                options?: Record<string, unknown>;
+              }[],
+            ) => void;
+          };
+        },
+      ) => ({
+        auth: {
+          getUser: vi.fn().mockImplementation(async () => {
+            await Promise.resolve();
+            options.cookies.setAll([
+              {
+                name: "sb-mock-auth-token",
+                value: "",
+                options: { path: "/", maxAge: 0 },
+              },
+            ]);
+            return { data: { user: null }, error: null };
+          }),
+        },
+      }),
+    );
 
     const req = makeRequest(
       [{ name: "sb-mock-auth-token", value: "expired-jwt" }],
-      "/dashboard/bookings",
+      "/dashboard/bookings?tab=upcoming&error=1",
     );
     const res = (await updateSession(req)) as unknown as {
       kind: string;
       url: string;
+      cookies: { set: ReturnType<typeof vi.fn> };
     };
 
-    expect(getUserMock).toHaveBeenCalledTimes(1);
     expect(res.kind).toBe("redirect");
     expect(res.url).toBe(
-      "http://localhost:3000/login?next=%2Fdashboard%2Fbookings",
+      "http://localhost:3000/login?next=%2Fdashboard%2Fbookings%3Ftab%3Dupcoming%26error%3D1",
     );
+    expect(res.cookies.set).toHaveBeenCalledWith("sb-mock-auth-token", "", {
+      path: "/",
+      maxAge: 0,
+    });
+  });
+
+  it("does not treat sibling prefixes like /dashboard-public as protected dashboard routes", async () => {
+    getUserMock.mockResolvedValueOnce({ data: { user: null }, error: null });
+
+    const req = makeRequest([], "/dashboard-public");
+    const res = (await updateSession(req)) as unknown as { kind: string };
+
+    expect(res.kind).toBe("next");
+    expect(redirectMock).not.toHaveBeenCalled();
   });
 
   it("allows /login to render when stale/expired auth cookies exist without redirect loops", async () => {
@@ -129,22 +190,55 @@ describe("updateSession proxy middleware", () => {
     expect(redirectMock).not.toHaveBeenCalled();
   });
 
-  it("redirects verified authenticated users away from /login to /dashboard", async () => {
-    getUserMock.mockResolvedValueOnce({
-      data: { user: { id: "user-1" } },
-      error: null,
-    });
+  it("propagates rotated cookies and strips ?error= when redirecting authenticated users away from /login", async () => {
+    createServerClientMock.mockImplementationOnce(
+      (
+        _url,
+        _key,
+        options: {
+          cookies: {
+            setAll: (
+              items: {
+                name: string;
+                value: string;
+                options?: Record<string, unknown>;
+              }[],
+            ) => void;
+          };
+        },
+      ) => ({
+        auth: {
+          getUser: vi.fn().mockImplementation(async () => {
+            await Promise.resolve();
+            options.cookies.setAll([
+              {
+                name: "sb-mock-auth-token",
+                value: "rotated-jwt",
+                options: { path: "/" },
+              },
+            ]);
+            return { data: { user: { id: "user-1" } }, error: null };
+          }),
+        },
+      }),
+    );
 
     const req = makeRequest(
-      [{ name: "sb-mock-auth-token", value: "valid-jwt" }],
-      "/login",
+      [{ name: "sb-mock-auth-token", value: "old-jwt" }],
+      "/login?error=auth_callback_failed&next=%2Fdashboard%2Fbookings",
     );
     const res = (await updateSession(req)) as unknown as {
       kind: string;
       url: string;
+      cookies: { set: ReturnType<typeof vi.fn> };
     };
 
     expect(res.kind).toBe("redirect");
-    expect(res.url).toBe("http://localhost:3000/dashboard");
+    expect(res.url).toBe("http://localhost:3000/dashboard/bookings");
+    expect(res.cookies.set).toHaveBeenCalledWith(
+      "sb-mock-auth-token",
+      "rotated-jwt",
+      { path: "/" },
+    );
   });
 });

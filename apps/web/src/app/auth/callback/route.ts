@@ -10,16 +10,28 @@ export async function GET(request: Request): Promise<NextResponse> {
   const next = sanitizeNextPath(searchParams.get("next"), "/dashboard");
 
   if (providerError) {
+    console.warn("[auth-callback] OAuth provider returned error:", providerError);
     return NextResponse.redirect(
       `${publicOrigin}/login?error=oauth_provider_error`,
     );
   }
 
   if (code) {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) {
-      return NextResponse.redirect(`${publicOrigin}${next}`);
+    try {
+      const supabase = await createClient();
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      if (!error) {
+        return NextResponse.redirect(`${publicOrigin}${next}`);
+      }
+      console.warn(
+        "[auth-callback] Failed to exchange OAuth code:",
+        error.message,
+      );
+    } catch (err) {
+      console.warn(
+        "[auth-callback] Unexpected error during OAuth code exchange:",
+        err instanceof Error ? err.message : "unknown_error",
+      );
     }
   }
 

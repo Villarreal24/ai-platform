@@ -42,18 +42,18 @@ describe("Supabase auth URL helpers", () => {
       ).toBe("https://preview-123.vercel.app/auth/callback");
     });
 
-    it("falls back to NEXT_PUBLIC_SITE_URL and NEXT_PUBLIC_VERCEL_URL when window origin is absent", () => {
+    it("falls back to case-insensitive NEXT_PUBLIC_SITE_URL, NEXT_PUBLIC_VERCEL_URL, and localhost", () => {
       expect(
         getBrowserAuthCallbackUrl({
           windowOrigin: null,
-          siteUrl: "https://prod.example.com/",
+          siteUrl: "HTTPS://prod.example.com/",
         }),
       ).toBe("https://prod.example.com/auth/callback");
 
       expect(
         getBrowserAuthCallbackUrl({
           windowOrigin: "http://0.0.0.0:3000",
-          siteUrl: "",
+          siteUrl: "javascript:alert(1)",
           vercelUrl: "my-app-preview.vercel.app",
         }),
       ).toBe("https://my-app-preview.vercel.app/auth/callback");
@@ -61,7 +61,7 @@ describe("Supabase auth URL helpers", () => {
       expect(
         getBrowserAuthCallbackUrl({
           windowOrigin: "not-a-valid-url",
-          siteUrl: "",
+          siteUrl: "http://[::1:bad",
           vercelUrl: "",
         }),
       ).toBe("http://localhost:3000/auth/callback");
@@ -69,64 +69,89 @@ describe("Supabase auth URL helpers", () => {
   });
 
   describe("resolvePublicOrigin", () => {
-    it("resolves first hop of x-forwarded-host and x-forwarded-proto even when NODE_ENV is development", () => {
+    it("ignores x-forwarded-host in development and preserves local request origin", () => {
+      const request = new Request("http://localhost:3000/auth/callback?code=abc", {
+        headers: {
+          "x-forwarded-host": "evil.example",
+          "x-forwarded-proto": "https",
+        },
+      });
+
+      expect(
+        resolvePublicOrigin(request, {
+          nodeEnv: "development",
+          siteUrl: "https://app.example.com",
+        }),
+      ).toBe("http://localhost:3000");
+    });
+
+    it("accepts x-forwarded-host only when it matches configured trusted hosts and pins https", () => {
       const request = new Request("http://localhost:3000/auth/callback?code=abc", {
         headers: {
           "x-forwarded-host": "app.example.com, internal.proxy",
-          "x-forwarded-proto": "https, http",
+          "x-forwarded-proto": "http",
         },
       });
-
-      expect(resolvePublicOrigin(request, { nodeEnv: "development" })).toBe(
-        "https://app.example.com",
-      );
-    });
-
-    it("defaults to https for non-loopback x-forwarded-host without x-forwarded-proto", () => {
-      const request = new Request("http://localhost:3000/auth/callback", {
-        headers: {
-          "x-forwarded-host": "app.example.com",
-        },
-      });
-
-      expect(resolvePublicOrigin(request, { nodeEnv: "production" })).toBe(
-        "https://app.example.com",
-      );
-    });
-
-    it("uses http protocol when x-forwarded-host is localhost", () => {
-      const request = new Request("http://0.0.0.0:3000/auth/callback", {
-        headers: {
-          "x-forwarded-host": "localhost:3000",
-        },
-      });
-
-      expect(resolvePublicOrigin(request, { nodeEnv: "development" })).toBe(
-        "http://localhost:3000",
-      );
-    });
-
-    it("falls back to configured production site URL when behind a proxy without x-forwarded-host", () => {
-      const request = new Request("http://localhost:3000/auth/callback?code=abc");
 
       expect(
         resolvePublicOrigin(request, {
           nodeEnv: "production",
-          siteUrl: "https://app.example.com/",
+          siteUrl: "https://app.example.com",
         }),
       ).toBe("https://app.example.com");
     });
 
-    it("ignores malformed x-forwarded-host headers containing paths or schemes", () => {
-      const request = new Request("https://safe.example.com/auth/callback", {
+    it("rejects spoofed x-forwarded-host headers not in trusted allowlist", () => {
+      const request = new Request("http://localhost:3000/auth/callback?code=abc", {
         headers: {
-          "x-forwarded-host": "evil.com/path?x=1",
+          "x-forwarded-host": "evil.example, app.example.com",
         },
       });
 
-      expect(resolvePublicOrigin(request, { nodeEnv: "production" })).toBe(
-        "https://safe.example.com",
-      );
+      expect(
+        resolvePublicOrigin(request, {
+          nodeEnv: "production",
+          siteUrl: "https://app.example.com",
+        }),
+      ).toBe("https://app.example.com");
+    });
+
+    it("rejects malformed or out-of-range-port x-forwarded-host headers without throwing", () => {
+      for (const badHost of [
+        "example.com:99999",
+        "..",
+        "evil.com/path?x=1",
+        "user@app.example.com",
+      ]) {
+        const request = new Request("https://safe.example.com/auth/callback", {
+          headers: { "x-forwarded-host": badHost },
+        });
+        expect(resolvePublicOrigin(request, { nodeEnv: "production" })).toBe(
+          "https://safe.example.com",
+        );
+      }
+    });
+
+    it("falls back to canonical site or vercel URL for IPv4/IPv6 loopback requests in production", () => {
+      const ipv6Request = new Request("http://[::1]:3000/auth/callback?code=abc");
+
+      expect(
+        resolvePublicOrigin(ipv6Request, {
+          nodeEnv: "production",
+          siteUrl: "",
+          vercelUrl: "my-preview.vercel.app",
+        }),
+      ).toBe("https://my-preview.vercel.app");
+
+      const loopbackForwarded = new Request("http://localhost:3000/auth/callback", {
+        headers: { "x-forwarded-host": "localhost:3000" },
+      });
+      expect(
+        resolvePublicOrigin(loopbackForwarded, {
+          nodeEnv: "production",
+          siteUrl: "http://localhost:3000",
+        }),
+      ).toBe("http://localhost:3000");
     });
   });
 });

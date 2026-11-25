@@ -1,7 +1,13 @@
 const DEFAULT_AUTH_REDIRECT_PATH = "/dashboard";
 const DEFAULT_LOCAL_ORIGIN = "http://localhost:3000";
-const VALID_HOST_PATTERN = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
-const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "0.0.0.0", "::1"]);
+const LOOPBACK_HOSTNAMES = new Set([
+  "localhost",
+  "127.0.0.1",
+  "0.0.0.0",
+  "::1",
+  "[::1]",
+]);
+const SCHEME_PREFIX_PATTERN = /^https?:\/\//i;
 const CONTROL_CHAR_PATTERN = /[\u0000-\u001F\u007F]/;
 
 export interface BrowserCallbackUrlOptions {
@@ -17,26 +23,44 @@ export interface ResolveOriginEnv {
   nodeEnv?: string;
 }
 
-function normalizeBaseUrl(rawUrl: string): string {
-  const trimmed = rawUrl.trim().replace(/\/+$/, "");
-  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-    return trimmed;
+function parseNormalizedOrigin(rawUrl: string | null | undefined): string | null {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) {
+    return null;
   }
-  return `https://${trimmed}`;
+  const withScheme = SCHEME_PREFIX_PATTERN.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    return parsed.origin;
+  } catch {
+    return null;
+  }
 }
 
-function isUsableBrowserOrigin(rawOrigin: string | null | undefined): rawOrigin is string {
+function isLoopbackHostname(hostname: string): boolean {
+  return LOOPBACK_HOSTNAMES.has(hostname.toLowerCase());
+}
+
+function isUsableBrowserOrigin(rawOrigin: string | null | undefined): string | null {
   if (!rawOrigin) {
-    return false;
+    return null;
   }
   try {
     const parsed = new URL(rawOrigin);
-    return (
+    if (
       (parsed.protocol === "http:" || parsed.protocol === "https:") &&
       parsed.hostname !== "0.0.0.0"
-    );
+    ) {
+      return parsed.origin;
+    }
+    return null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -79,13 +103,11 @@ export function getBrowserAuthCallbackUrl(
       ? options.vercelUrl
       : process.env.NEXT_PUBLIC_VERCEL_URL;
 
-  const baseOrigin = isUsableBrowserOrigin(windowOrigin)
-    ? normalizeBaseUrl(windowOrigin)
-    : configuredSiteUrl?.trim()
-      ? normalizeBaseUrl(configuredSiteUrl)
-      : configuredVercelUrl?.trim()
-        ? normalizeBaseUrl(configuredVercelUrl)
-        : DEFAULT_LOCAL_ORIGIN;
+  const baseOrigin =
+    isUsableBrowserOrigin(windowOrigin) ??
+    parseNormalizedOrigin(configuredSiteUrl) ??
+    parseNormalizedOrigin(configuredVercelUrl) ??
+    DEFAULT_LOCAL_ORIGIN;
 
   const callbackUrl = new URL("/auth/callback", `${baseOrigin}/`);
   const safeNext = sanitizeNextPath(options.nextPath, DEFAULT_AUTH_REDIRECT_PATH);
@@ -95,42 +117,82 @@ export function getBrowserAuthCallbackUrl(
   return callbackUrl.toString();
 }
 
+function parseTrustedForwardedOrigin(
+  rawForwardedHost: string | null,
+  trustedHosts: Set<string>,
+): string | null {
+  const firstForwardedHost = rawForwardedHost?.split(",")[0]?.trim();
+  if (!firstForwardedHost) {
+    return null;
+  }
+
+  try {
+    // Reject anything containing schemes, slashes, userinfo, whitespace, or invalid ports.
+    if (
+      firstForwardedHost.includes("/") ||
+      firstForwardedHost.includes("@") ||
+      firstForwardedHost.includes("?") ||
+      firstForwardedHost.includes("#") ||
+      /\s/.test(firstForwardedHost)
+    ) {
+      return null;
+    }
+
+    const probe = new URL(`https://${firstForwardedHost}`);
+    if (!trustedHosts.has(probe.host.toLowerCase())) {
+      return null;
+    }
+
+    const protocol = isLoopbackHostname(probe.hostname) ? "http:" : "https:";
+    return `${protocol}//${probe.host}`;
+  } catch {
+    return null;
+  }
+}
+
 export function resolvePublicOrigin(
   request: Request,
   env: ResolveOriginEnv = {},
 ): string {
-  const rawForwardedHost = request.headers.get("x-forwarded-host");
-  const firstForwardedHost = rawForwardedHost?.split(",")[0]?.trim();
-
-  if (firstForwardedHost && VALID_HOST_PATTERN.test(firstForwardedHost)) {
-    const rawProto = request.headers
-      .get("x-forwarded-proto")
-      ?.split(",")[0]
-      ?.trim()
-      .toLowerCase();
-    const hostWithoutPort = firstForwardedHost.split(":")[0].toLowerCase();
-    const isLoopback = LOOPBACK_HOSTNAMES.has(hostWithoutPort);
-    const protocol =
-      rawProto === "http" || rawProto === "https"
-        ? rawProto
-        : isLoopback
-          ? "http"
-          : "https";
-    return `${protocol}://${firstForwardedHost}`;
-  }
-
   const parsedRequestUrl = new URL(request.url);
   const nodeEnv = env.nodeEnv ?? process.env.NODE_ENV;
-  const configuredSiteUrl = env.siteUrl ?? process.env.NEXT_PUBLIC_SITE_URL;
-  const configuredVercelUrl = env.vercelUrl ?? process.env.NEXT_PUBLIC_VERCEL_URL;
 
-  if (
-    nodeEnv === "production" &&
-    LOOPBACK_HOSTNAMES.has(parsedRequestUrl.hostname.toLowerCase())
-  ) {
-    const fallbackOrigin = configuredSiteUrl?.trim() || configuredVercelUrl?.trim();
+  if (nodeEnv === "development") {
+    return parsedRequestUrl.origin;
+  }
+
+  const configuredSiteOrigin = parseNormalizedOrigin(
+    env.siteUrl !== undefined ? env.siteUrl : process.env.NEXT_PUBLIC_SITE_URL,
+  );
+  const configuredVercelOrigin = parseNormalizedOrigin(
+    env.vercelUrl !== undefined
+      ? env.vercelUrl
+      : process.env.NEXT_PUBLIC_VERCEL_URL,
+  );
+
+  const trustedHosts = new Set<string>();
+  if (configuredSiteOrigin) {
+    trustedHosts.add(new URL(configuredSiteOrigin).host.toLowerCase());
+  }
+  if (configuredVercelOrigin) {
+    trustedHosts.add(new URL(configuredVercelOrigin).host.toLowerCase());
+  }
+  if (!isLoopbackHostname(parsedRequestUrl.hostname)) {
+    trustedHosts.add(parsedRequestUrl.host.toLowerCase());
+  }
+
+  const trustedForwardedOrigin = parseTrustedForwardedOrigin(
+    request.headers.get("x-forwarded-host"),
+    trustedHosts,
+  );
+  if (trustedForwardedOrigin) {
+    return trustedForwardedOrigin;
+  }
+
+  if (isLoopbackHostname(parsedRequestUrl.hostname)) {
+    const fallbackOrigin = configuredSiteOrigin ?? configuredVercelOrigin;
     if (fallbackOrigin) {
-      return normalizeBaseUrl(fallbackOrigin);
+      return fallbackOrigin;
     }
   }
 

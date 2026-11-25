@@ -69,12 +69,16 @@ describe("LoginPage", () => {
     });
   });
 
-  it("drops unsafe external ?next= parameter in Magic Link emailRedirectTo", async () => {
+  it("drops unsafe external ?next= parameter in Magic Link emailRedirectTo and clears prior error alert on success", async () => {
     const user = userEvent.setup();
-    searchParamsState.current = new URLSearchParams("next=//evil.com");
+    searchParamsState.current = new URLSearchParams(
+      "error=auth_callback_failed&next=//evil.com",
+    );
     signInWithOtpMock.mockResolvedValue({ error: null });
 
     render(<LoginPage />);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
     await user.type(screen.getByLabelText(/email address/i), "owner@example.com");
     await user.click(screen.getByRole("button", { name: /send magic link/i }));
 
@@ -87,5 +91,6 @@ describe("LoginPage", () => {
       });
     });
     expect(screen.getByText(/check your email/i)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
