@@ -1,6 +1,7 @@
 "use client";
 
 import { Archive, CheckCircle2, Pencil, RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { Service } from "@/shared/types";
 import { formatCurrency, formatDate, formatDuration } from "@/shared/utils/formatters";
 
@@ -64,38 +65,41 @@ export function ServiceListItem({
           <div className="flex items-center gap-2">
             {!isRetired ? (
               <>
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => onEdit(service)}
                   disabled={isSubmitting}
                   aria-label={`Edit ${service.name}`}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-surface-border text-xs text-text-secondary hover:text-text-primary cursor-pointer"
+                  className="gap-1 text-text-secondary enabled:hover:text-text-primary"
                 >
                   <Pencil size={12} />
                   <span>Edit</span>
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="destructive-outline"
+                  size="sm"
                   onClick={() => onLifecycleAction(service.id, "retire")}
                   disabled={isSubmitting}
                   aria-label={`Retire ${service.name}`}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-error-500/30 text-xs text-error-400 hover:bg-error-500/10 cursor-pointer"
+                  className="gap-1"
                 >
                   <Archive size={12} />
                   <span>Retire</span>
-                </button>
+                </Button>
               </>
             ) : (
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => onLifecycleAction(service.id, "reactivate")}
                 disabled={isSubmitting}
                 aria-label={`Reactivate ${service.name}`}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-surface-border text-xs text-text-secondary hover:text-text-primary cursor-pointer"
+                className="gap-1 text-text-secondary enabled:hover:text-text-primary"
               >
                 <RotateCcw size={12} />
                 <span>Reactivate</span>
-              </button>
+              </Button>
             )}
           </div>
         )}

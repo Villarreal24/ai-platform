@@ -1,5 +1,6 @@
 import { Bell } from "lucide-react";
 import { createClient } from "@/utils/supabase/server";
+import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/layout/user-menu";
 
 export async function TopBar() {
@@ -44,11 +45,16 @@ export async function TopBar() {
         </div>
 
         {/* Notifications */}
-        <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-surface-overlay border border-surface-border cursor-pointer relative hover:bg-surface-border transition-all duration-150">
+        <Button
+          variant="secondary"
+          size="icon"
+          aria-label="Notifications"
+          className="relative"
+        >
           <Bell size={18} className="text-text-secondary" />
           {/* Notification dot */}
           <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-brand-400" />
-        </div>
+        </Button>
 
         {/* Interactive User Menu */}
         <UserMenu

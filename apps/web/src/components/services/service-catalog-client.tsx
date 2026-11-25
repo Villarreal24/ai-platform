@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Scissors } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { ApiResponse } from "@/shared/api/client";
 import type { Service } from "@/shared/types";
 import {
@@ -156,14 +157,10 @@ export function ServiceCatalogClient({
         </div>
 
         {canManage && (
-          <button
-            type="button"
-            onClick={openCreateForm}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-brand-500 text-white text-sm font-medium hover:bg-brand-600 transition-colors cursor-pointer"
-          >
+          <Button onClick={openCreateForm}>
             <Plus size={16} />
             <span>Add Service</span>
-          </button>
+          </Button>
         )}
       </div>
 
@@ -204,18 +201,15 @@ export function ServiceCatalogClient({
 
       <div className="flex gap-2">
         {(["active", "retired", "all"] as const).map((tab) => (
-          <button
+          <Button
             key={tab}
-            type="button"
+            variant={filter === tab ? "secondary" : "ghost"}
+            size="sm"
             onClick={() => setFilter(tab)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize cursor-pointer ${
-              filter === tab
-                ? "bg-surface-overlay text-text-primary border border-surface-border"
-                : "text-text-muted hover:text-text-primary"
-            }`}
+            className="px-3 capitalize"
           >
             {tab}
-          </button>
+          </Button>
         ))}
       </div>
 

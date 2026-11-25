@@ -1,0 +1,25 @@
+# ODD Tracker: Token-Driven Interactive UI States (`apps/web`)
+Branch: `feat/ui-interactive-design-tokens` | Delivery: `ask-on-risk` (forecast: ~350 authored changed lines, single PR) | Runner: `cd apps/web && bun run test:coverage && bun run lint && bun run build && bun run test:e2e:chromium`
+Status: In Progress | Risk: item 3 (shared UI primitives and global CSS design tokens in `apps/web/src/app/globals.css` and `apps/web/src/components/ui/*`) | RDD Mode: `disabled/unmanaged`
+
+## Specs
+
+- **S1 (Hover Pointer & Darker Button Tone)**: "aplicar en la UI, en los componentes que sean presionables como un boton, un select, input, etc. que tenga el hover:pointer y en caso de botones que tambien se haga un poco mas oscuro el tono de color para que se vea que cambie al poner el mouse encima indicando que se pude presionar"
+- **S2 (Disabled Hover Suppression)**: "pero si se desactiva el boton (en caso de tener ese status, no debe de cambiar el hover)"
+- **S3 (Full UI Audit & Shared Design Tokens)**: "repasa todos los modelos de UI y componentes actuales. Usa el mismo sistema de design tokens, para poder de una manera facil y replicable por design tokens que al reutilizar los mismos componentes como botones, inputs, etc. Que ya pueda obtener esos estilos y no tener que aplicar botones y valores hardcoded por cada componente para una mejor consistencia en la UI."
+- **S4 (Login Palette Tokenization)**: "Si confirmo que unifiques /login y que esos colores tambien los hagas design tokens para siempre evitar tener valores hardcoded."
+- **S5 (ODD + RDD + GGA Verification)**: "Usa el workflow de ODD + RDD de gentle-ai y al final como verificacion corre GGA."
+
+## Tasks
+
+- [ ] **T1 (RED Contract Tests for UI Primitives)** (`S1, S2, S3`, route: `inline`, risk: `item 3`): Add failing Vitest unit tests in `apps/web/src/components/ui/interactive-primitives.test.tsx` asserting pointer hover, darker semantic button hover tokens, `<Select>` primitive, and disabled hover suppression (direct `disabled`, `<fieldset disabled>`, Radix `data-disabled`).
+- [ ] **T2 (Design Tokens & Shared UI Primitives)** (`S1, S2, S3, S4`, route: `inline`, risk: `item 3`): Add semantic interactive & status tokens + base cursor layer in `apps/web/src/app/globals.css`; upgrade `Button` (+ `buttonVariants`), `Input`, `Textarea`, `Label`, `DropdownMenu`, and add `Select` in `apps/web/src/components/ui/`. Observe GREEN on T1 tests.
+- [ ] **T3 (Refactor All UI Consumers & `/login`)** (`S1, S2, S3, S4`, route: `inline`, risk: `item 3`): Migrate `service-catalog-client.tsx`, `service-form.tsx`, `service-list-item.tsx`, `product-catalog-view.tsx`, `user-menu.tsx`, `topbar.tsx`, `login/page.tsx`, and `clients/page.tsx` to reuse shared UI primitives and `@theme inline` tokens with zero hardcoded colors or raw buttons/inputs.
+- [ ] **T4 (Real-Browser E2E & Full Suite Verification)** (`S1, S2, S3, S4, S5`, route: `inline`, risk: `item 3`): Add Playwright computed-style E2E test (`apps/web/e2e/interactive-tokens.spec.ts`), run Vitest coverage (≥90%), ESLint, Next.js production build, and Playwright Chromium suite.
+- [ ] **T5 (Independent Read-Only Review & GGA Gate)** (`S5`, route: `delegated` read-only verifier `jd-judge-a` + GGA, risk: `item 3`): Run independent read-only review (`jd-judge-a`) and `./scripts/build-gga-rules.sh all && gga run --pr-mode --diff-only --no-cache`, resolve any confirmed findings, and close ODD/Engram + walkthrough.
+
+## Log
+
+- **L1 (Original Request, 2026-11-25)**: `/plan Actua como senior software engineer para aplicar en la UI, en los componentes que sean presionables como un boton, un select, input, etc. que tenga el hover:pointer y en caso de botones que tambien se haga un poco mas oscuro el tono de color para que se vea que cambie al poner el mouse encima indicando que se pude presionar, pero si se desactiva el boton (en caso de tener ese status, no debe de cambiar el hover) repasa todos los modelos de UI y componentes actuales. Usa el mismo sistema de design tokens, para poder de una manera facil y replicable por design tokens que al reutilizar los mismos componentes como botones, inputs, etc. Que ya pueda obtener esos estilos y no tener que aplicar botones y valores hardcoded por cada componente para una mejor consistencia en la UI. Usa el workflow de ODD + RDD de gentle-ai y al final como verificacion corre GGA.`
+- **L2 (Plan Approval & Login Unification, 2026-11-25)**: `/plan Si confirmo que unifiques /login y que esos colores tambien los hagas design tokens para siempre evitar tener valores hardcoded.`
+- **L3 (CodeGraph & Audit Baseline)**: Scanned `apps/web/src/` and queried CodeGraph for UI primitive consumers. Confirmed `login/page.tsx` is the only file with raw Tailwind palette classes (`slate-*`, `emerald-*`, `red-*`), `service-form.tsx`/`service-list-item.tsx`/`service-catalog-client.tsx`/`topbar.tsx`/`user-menu.tsx`/`clients/page.tsx`/`product-catalog-view.tsx` hand-roll raw buttons/inputs/triggers, and `src/components/ui/select.tsx` is missing. Created branch `feat/ui-interactive-design-tokens` from `main`.

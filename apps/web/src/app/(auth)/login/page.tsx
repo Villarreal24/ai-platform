@@ -3,8 +3,11 @@
 import { useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { Sparkles, Mail, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
-export default function LoginPage() {
+export default function LoginPage(): React.ReactElement {
   const [email, setEmail] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSent, setIsSent] = useState(false);
@@ -52,43 +55,47 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-slate-100">
-      <div className="w-full max-w-md space-y-8 rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl backdrop-blur-xl">
+    <div className="flex min-h-screen items-center justify-center bg-surface-base px-4 text-text-primary">
+      <div className="w-full max-w-md space-y-8 rounded-2xl border border-surface-borderSubtle bg-surface-raised/80 p-8 shadow-2xl backdrop-blur-xl">
         <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-brand-400">
             <Sparkles className="h-6 w-6" />
           </div>
-          <h2 className="mt-4 text-2xl font-bold tracking-tight text-white">
+          <h2 className="mt-4 font-display text-2xl font-bold tracking-tight text-text-primary">
             ai-platform
           </h2>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-text-secondary">
             Business automation for small & medium businesses
           </p>
         </div>
 
         {errorMessage && (
-          <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
+          <div
+            role="alert"
+            className="rounded-lg border border-error-500/20 bg-error-500/10 p-3 text-sm text-error-400"
+          >
             {errorMessage}
           </div>
         )}
 
         {isSent ? (
-          <div className="space-y-4 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-6 text-center">
-            <Mail className="mx-auto h-8 w-8 text-emerald-400" />
-            <h3 className="text-lg font-semibold text-emerald-300">
+          <div className="space-y-4 rounded-xl border border-success-500/20 bg-success-500/10 p-6 text-center">
+            <Mail className="mx-auto h-8 w-8 text-success-400" />
+            <h3 className="text-lg font-semibold text-success-300">
               Check your email
             </h3>
-            <p className="text-sm text-slate-300">
-              We sent a magic link to <span className="font-medium text-white">{email}</span>. Click the link to log in.
+            <p className="text-sm text-text-secondary">
+              We sent a magic link to <span className="font-medium text-text-primary">{email}</span>. Click the link to log in.
             </p>
           </div>
         ) : (
           <div className="space-y-6">
-            <button
+            <Button
               onClick={handleGoogleLogin}
               disabled={isSubmitting}
-              type="button"
-              className="flex w-full items-center justify-center gap-3 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-slate-700 hover:text-white disabled:opacity-50"
+              variant="secondary"
+              size="lg"
+              className="w-full gap-3"
             >
               <svg className="h-4 w-4" viewBox="0 0 24 24">
                 <path
@@ -109,44 +116,46 @@ export default function LoginPage() {
                 />
               </svg>
               Continue with Google
-            </button>
+            </Button>
 
             <div className="relative">
               <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-slate-800" />
+                <div className="w-full border-t border-surface-borderSubtle" />
               </div>
               <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-slate-900 px-2 text-slate-500">Or with email</span>
+                <span className="bg-surface-raised px-2 text-text-muted">Or with email</span>
               </div>
             </div>
 
             <form onSubmit={handleMagicLinkLogin} className="space-y-4">
               <div>
-                <label htmlFor="email" className="block text-xs font-medium text-slate-400">
+                <Label htmlFor="email" className="text-xs font-medium text-text-secondary">
                   Email address
-                </label>
-                <input
+                </Label>
+                <Input
                   id="email"
                   type="email"
                   required
+                  disabled={isSubmitting}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="owner@yourbusiness.com"
-                  className="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="mt-1"
                 />
               </div>
 
-              <button
+              <Button
                 type="submit"
                 disabled={isSubmitting}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
+                size="lg"
+                className="w-full font-semibold"
               >
                 {isSubmitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   "Send Magic Link"
                 )}
-              </button>
+              </Button>
             </form>
           </div>
         )}

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { User, LogOut } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -36,13 +37,13 @@ export function UserMenu({ displayName, email, initials }: UserMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
+        <Button
+          size="icon"
           aria-label="User profile menu"
-          className="flex items-center justify-center w-9 h-9 rounded-full bg-brand-600 cursor-pointer hover:bg-brand-500 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 focus:ring-offset-surface-raised"
+          className="rounded-full bg-primary-hover text-text-primary enabled:hover:bg-primary-active focus-visible:ring-offset-2 focus-visible:ring-offset-surface-raised"
         >
-          <span className="text-sm font-semibold text-white">{initials}</span>
-        </button>
+          <span className="text-sm font-semibold text-text-primary">{initials}</span>
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel className="flex flex-col gap-0.5">
@@ -63,7 +64,7 @@ export function UserMenu({ displayName, email, initials }: UserMenuProps) {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={handleSignOut}
-          className="text-error-400 hover:text-error-300 focus:text-error-300"
+          className="text-error-400 [&:not([data-disabled])]:hover:text-error-300 focus:text-error-300"
         >
           <LogOut size={15} />
           <span>Sign out</span>

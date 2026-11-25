@@ -1,4 +1,5 @@
 import { Users, Mail, Phone, Tag } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { getClients } from "@/shared/services/data-service";
 import { formatCurrency, formatDate } from "@/shared/utils/formatters";
 
@@ -22,10 +23,10 @@ export default async function ClientsPage() {
             Your client directory — {clients.length} total
           </p>
         </div>
-        <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-brand-500 text-white text-sm font-medium cursor-pointer hover:bg-brand-600 transition-all duration-150">
+        <Button>
           <Users size={16} />
           <span>Add Client</span>
-        </div>
+        </Button>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
@@ -49,7 +50,7 @@ export default async function ClientsPage() {
                 </div>
               </div>
               <div className="flex items-center justify-center w-10 h-10 rounded-full bg-brand-600">
-                <span className="text-sm font-semibold text-white">
+                <span className="text-sm font-semibold text-text-primary">
                   {c.name
                     .split(" ")
                     .slice(0, 2)

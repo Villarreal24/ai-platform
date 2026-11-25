@@ -1,5 +1,9 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type { Service } from "@/shared/types";
 
 export interface ServiceFormState {
@@ -95,107 +99,100 @@ export function ServiceForm({
         <h2 className="text-base font-semibold text-text-primary">
           {isEditing ? "Edit Service" : "New Service"}
         </h2>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="text-xs text-text-muted hover:text-text-primary cursor-pointer"
-        >
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="service-name" className="block text-xs text-text-muted mb-1">
+          <Label htmlFor="service-name" className="text-xs text-text-muted mb-1">
             Name
-          </label>
-          <input
+          </Label>
+          <Input
             id="service-name"
             type="text"
             value={form.name}
+            disabled={isSubmitting}
             onChange={(e) => onChange({ ...form, name: e.target.value })}
             placeholder="Classic Haircut"
-            className="w-full rounded-lg border border-surface-border bg-surface-overlay px-3 py-2 text-sm text-text-primary"
           />
         </div>
 
         <div>
-          <label htmlFor="service-duration" className="block text-xs text-text-muted mb-1">
+          <Label htmlFor="service-duration" className="text-xs text-text-muted mb-1">
             Duration (minutes)
-          </label>
-          <input
+          </Label>
+          <Input
             id="service-duration"
             type="number"
             min={1}
             max={1440}
             step={1}
             value={form.durationMinutes}
+            disabled={isSubmitting}
             onChange={(e) => onChange({ ...form, durationMinutes: e.target.value })}
-            className="w-full rounded-lg border border-surface-border bg-surface-overlay px-3 py-2 text-sm text-text-primary"
           />
         </div>
 
         <div>
-          <label htmlFor="service-price" className="block text-xs text-text-muted mb-1">
+          <Label htmlFor="service-price" className="text-xs text-text-muted mb-1">
             Price
-          </label>
-          <input
+          </Label>
+          <Input
             id="service-price"
             type="number"
             min={0}
             step="0.01"
             value={form.price}
+            disabled={isSubmitting}
             onChange={(e) => onChange({ ...form, price: e.target.value })}
-            className="w-full rounded-lg border border-surface-border bg-surface-overlay px-3 py-2 text-sm text-text-primary"
           />
         </div>
 
         <div>
-          <label htmlFor="service-currency" className="block text-xs text-text-muted mb-1">
+          <Label htmlFor="service-currency" className="text-xs text-text-muted mb-1">
             Currency (ISO 4217)
-          </label>
-          <input
+          </Label>
+          <Input
             id="service-currency"
             type="text"
             maxLength={3}
             value={form.currency}
+            disabled={isSubmitting}
             onChange={(e) => onChange({ ...form, currency: e.target.value.toUpperCase() })}
-            className="w-full rounded-lg border border-surface-border bg-surface-overlay px-3 py-2 text-sm text-text-primary"
           />
         </div>
       </div>
 
       <div>
-        <label htmlFor="service-description" className="block text-xs text-text-muted mb-1">
+        <Label htmlFor="service-description" className="text-xs text-text-muted mb-1">
           Description
-        </label>
-        <textarea
+        </Label>
+        <Textarea
           id="service-description"
           rows={2}
           value={form.description}
+          disabled={isSubmitting}
           onChange={(e) => onChange({ ...form, description: e.target.value })}
           placeholder="Optional description used on dashboard and AI answers"
-          className="w-full rounded-lg border border-surface-border bg-surface-overlay px-3 py-2 text-sm text-text-primary"
         />
       </div>
 
       <div className="flex items-center justify-between pt-2">
-        <label className="inline-flex items-center gap-2 text-sm text-text-secondary cursor-pointer">
-          <input
+        <Label className="inline-flex items-center gap-2 text-sm text-text-secondary">
+          <Input
             type="checkbox"
             checked={form.isActive}
+            disabled={isSubmitting}
             onChange={(e) => onChange({ ...form, isActive: e.target.checked })}
           />
           <span>Active for scheduling</span>
-        </label>
+        </Label>
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="px-4 py-2 rounded-lg bg-brand-500 text-white text-sm font-medium hover:bg-brand-600 disabled:opacity-50 cursor-pointer"
-        >
+        <Button type="submit" disabled={isSubmitting}>
           {isSubmitting ? "Saving..." : isEditing ? "Save Changes" : "Create Service"}
-        </button>
+        </Button>
       </div>
     </form>
   );
