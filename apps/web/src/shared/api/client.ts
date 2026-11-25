@@ -14,6 +14,14 @@ async function getAccessToken(): Promise<string | null> {
   try {
     const supabase = await createClient();
     const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
+    if (error || !user) {
+      return null;
+    }
+
+    const {
       data: { session },
     } = await supabase.auth.getSession();
     return session?.access_token ?? null;

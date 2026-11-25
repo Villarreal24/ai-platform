@@ -1,49 +1,17 @@
 import { Bell } from "lucide-react";
-import { createClient } from "@/utils/supabase/server";
+import type { UserProfileDto } from "@/shared/types/auth";
 import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/layout/user-menu";
 
-export async function TopBar() {
-  let displayName = "Demo User";
-  let email = "demo@example.com";
-  let initials = "DU";
+interface TopBarProps {
+  user: UserProfileDto;
+}
 
-  try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (user) {
-      email = user.email ?? "user@example.com";
-      displayName =
-        (user.user_metadata?.full_name as string) || email;
-
-      if (user.user_metadata?.full_name) {
-        const parts = (user.user_metadata.full_name as string)
-          .trim()
-          .split(/\s+/);
-        initials =
-          parts.length > 1
-            ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-            : parts[0].slice(0, 2).toUpperCase();
-      } else {
-        initials = email.slice(0, 2).toUpperCase();
-      }
-    }
-  } catch (err) {
-    console.warn("[topbar] Failed to resolve user profile:", err);
-  }
-
+export function TopBar({ user }: TopBarProps): React.ReactElement {
   return (
     <header className="flex h-16 items-center justify-between px-6 bg-surface-raised border-b border-surface-border sticky top-0 z-30">
       {/* Right side */}
       <div className="flex items-center gap-4 ml-auto">
-        {/* Demo badge */}
-        <div className="px-2.5 py-1 rounded-full bg-brand-500/15 border border-brand-500/30">
-          <span className="text-xs font-medium text-brand-400">Demo Mode</span>
-        </div>
-
         {/* Notifications */}
         <Button
           variant="secondary"
@@ -60,9 +28,9 @@ export async function TopBar() {
 
         {/* Interactive User Menu */}
         <UserMenu
-          displayName={displayName}
-          email={email}
-          initials={initials}
+          displayName={user.displayName}
+          email={user.email}
+          initials={user.initials}
         />
       </div>
     </header>
