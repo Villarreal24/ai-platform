@@ -88,7 +88,12 @@ describe("apiFetch client", () => {
     });
     vi.stubGlobal("fetch", mockFetch);
 
-    const res = await apiFetch<{ id: string; name: string }>("/entities/123");
+    const res = await apiFetch<{ id: string; name: string }>("/entities/123", {
+      headers: {
+        Authorization: "Bearer spoofed-caller-token",
+        "X-Request-Id": "req-1",
+      },
+    });
 
     expect(res.ok).toBe(true);
     expect(res.data).toEqual({ id: "123", name: "Test Entity" });
@@ -97,6 +102,7 @@ describe("apiFetch client", () => {
       expect.objectContaining({
         headers: {
           "Content-Type": "application/json",
+          "x-request-id": "req-1",
           Authorization: "Bearer mock-jwt-token",
         },
         cache: "no-store",

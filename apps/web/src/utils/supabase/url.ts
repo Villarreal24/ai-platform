@@ -82,6 +82,17 @@ export function sanitizeNextPath(
   ) {
     return fallback;
   }
+
+  const pathnameOnly = trimmed.split(/[?#]/, 1)[0].toLowerCase();
+  if (
+    pathnameOnly === "/login" ||
+    pathnameOnly.startsWith("/login/") ||
+    pathnameOnly === "/auth" ||
+    pathnameOnly.startsWith("/auth/")
+  ) {
+    return fallback;
+  }
+
   return trimmed;
 }
 

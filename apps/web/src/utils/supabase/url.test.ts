@@ -13,11 +13,13 @@ describe("Supabase auth URL helpers", () => {
       );
     });
 
-    it("blocks protocol-relative, external, backslash, and control-char open redirects", () => {
+    it("blocks protocol-relative, external, backslash, control-char, and auth-loop redirects", () => {
       expect(sanitizeNextPath("//evil.com")).toBe("/dashboard");
       expect(sanitizeNextPath("https://evil.com/phish")).toBe("/dashboard");
       expect(sanitizeNextPath("/\\evil.com")).toBe("/dashboard");
       expect(sanitizeNextPath("/dashboard\r\nSet-Cookie: a=1")).toBe("/dashboard");
+      expect(sanitizeNextPath("/auth/callback?next=/dashboard")).toBe("/dashboard");
+      expect(sanitizeNextPath("/login?error=auth_callback_failed")).toBe("/dashboard");
       expect(sanitizeNextPath(null)).toBe("/dashboard");
       expect(sanitizeNextPath("")).toBe("/dashboard");
     });

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { getUserMock, createServerClientMock, nextMock, redirectMock } =
+const { getUserMock, createServerClientMock, nextMock, redirectMock, jsonMock } =
   vi.hoisted(() => ({
     getUserMock: vi.fn(),
     createServerClientMock: vi.fn(),
@@ -13,6 +13,11 @@ const { getUserMock, createServerClientMock, nextMock, redirectMock } =
       url: url.toString(),
       cookies: { set: vi.fn() },
     })),
+    jsonMock: vi.fn((body: unknown, init?: { status?: number }) => ({
+      kind: "json",
+      body,
+      status: init?.status ?? 200,
+    })),
   }));
 
 vi.mock("@supabase/ssr", () => ({
@@ -23,6 +28,7 @@ vi.mock("next/server", () => ({
   NextResponse: {
     next: nextMock,
     redirect: redirectMock,
+    json: jsonMock,
   },
 }));
 
@@ -242,7 +248,7 @@ describe("updateSession proxy middleware", () => {
     );
   });
 
-  it("degrades gracefully when auth.getUser throws, allowing /login and protecting /dashboard", async () => {
+  it("degrades gracefully when auth.getUser throws, allowing /login and returning 503 on /dashboard", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     getUserMock.mockRejectedValueOnce(new Error("Supabase network timeout"));
 
@@ -254,6 +260,18 @@ describe("updateSession proxy middleware", () => {
       "[proxy] Unexpected auth error during session check:",
       "Supabase network timeout",
     );
+
+    getUserMock.mockRejectedValueOnce(new Error("Supabase network timeout"));
+    const outageRes = (await updateSession(
+      makeRequest([], "/dashboard"),
+    )) as unknown as {
+      kind: string;
+      status: number;
+      body: { ok: boolean; error: { code: string } };
+    };
+    expect(outageRes.kind).toBe("json");
+    expect(outageRes.status).toBe(503);
+    expect(outageRes.body.error.code).toBe("AUTH_SERVICE_UNAVAILABLE");
 
     getUserMock.mockResolvedValueOnce({
       data: { user: null },

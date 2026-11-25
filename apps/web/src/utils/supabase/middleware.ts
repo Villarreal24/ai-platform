@@ -61,6 +61,7 @@ export async function updateSession(
   // Always await getUser() so @supabase/ssr can verify the session and flush
   // refreshed/cleared cookies onto `response` (or any redirect response).
   let user: unknown = null;
+  let authServiceUnavailable = false;
   try {
     const { data, error } = await supabase.auth.getUser();
     if (error) {
@@ -68,6 +69,7 @@ export async function updateSession(
     }
     user = data.user;
   } catch (err) {
+    authServiceUnavailable = true;
     console.warn(
       "[proxy] Unexpected auth error during session check:",
       err instanceof Error ? err.message : "unknown_error",
@@ -78,6 +80,20 @@ export async function updateSession(
   if (pathname) {
     const isDashboardRoute =
       pathname === "/dashboard" || pathname.startsWith("/dashboard/");
+
+    if (isDashboardRoute && authServiceUnavailable) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: {
+            code: "AUTH_SERVICE_UNAVAILABLE",
+            message:
+              "Authentication service is temporarily unavailable. Please retry.",
+          },
+        },
+        { status: 503 },
+      );
+    }
 
     if (isDashboardRoute && !user) {
       const url = request.nextUrl.clone();
