@@ -2,6 +2,21 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { resolvePublicOrigin, sanitizeNextPath } from "@/utils/supabase/url";
 
+const DEFAULT_POST_AUTH_PATH = "/dashboard";
+
+function buildLoginErrorUrl(
+  publicOrigin: string,
+  errorCode: string,
+  safeNext: string,
+): string {
+  const loginUrl = new URL("/login", `${publicOrigin}/`);
+  loginUrl.searchParams.set("error", errorCode);
+  if (safeNext !== DEFAULT_POST_AUTH_PATH) {
+    loginUrl.searchParams.set("next", safeNext);
+  }
+  return loginUrl.toString();
+}
+
 export async function GET(request: Request): Promise<NextResponse> {
   const { searchParams } = new URL(request.url);
 
@@ -27,12 +42,15 @@ export async function GET(request: Request): Promise<NextResponse> {
 
   const code = searchParams.get("code");
   const providerError = searchParams.get("error");
-  const next = sanitizeNextPath(searchParams.get("next"), "/dashboard");
+  const next = sanitizeNextPath(
+    searchParams.get("next"),
+    DEFAULT_POST_AUTH_PATH,
+  );
 
   if (providerError) {
     console.warn("[auth-callback] OAuth provider returned error:", providerError);
     return NextResponse.redirect(
-      `${publicOrigin}/login?error=oauth_provider_error`,
+      buildLoginErrorUrl(publicOrigin, "oauth_provider_error", next),
     );
   }
 
@@ -56,6 +74,6 @@ export async function GET(request: Request): Promise<NextResponse> {
   }
 
   return NextResponse.redirect(
-    `${publicOrigin}/login?error=auth_callback_failed`,
+    buildLoginErrorUrl(publicOrigin, "auth_callback_failed", next),
   );
 }

@@ -80,7 +80,7 @@ describe("GET /auth/callback", () => {
     });
 
     const request = new Request(
-      "http://localhost:3000/auth/callback?code=bad-code",
+      "http://localhost:3000/auth/callback?code=bad-code&next=%2Fdashboard%2Fbookings",
       {
         headers: {
           "x-forwarded-host": "app.example.com",
@@ -95,7 +95,7 @@ describe("GET /auth/callback", () => {
       "invalid pkce verifier",
     );
     expect(response.headers.get("location")).toBe(
-      "https://app.example.com/login?error=auth_callback_failed",
+      "https://app.example.com/login?error=auth_callback_failed&next=%2Fdashboard%2Fbookings",
     );
     warnSpy.mockRestore();
   });
@@ -120,10 +120,10 @@ describe("GET /auth/callback", () => {
     warnSpy.mockRestore();
   });
 
-  it("forwards OAuth provider errors to /login on canonical public origin without exchanging code", async () => {
+  it("forwards OAuth provider errors to /login preserving sanitized next without exchanging code", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const request = new Request(
-      "http://localhost:3000/auth/callback?error=access_denied",
+      "http://localhost:3000/auth/callback?error=access_denied&next=%2Fdashboard%2Fsettings",
       {
         headers: {
           "x-forwarded-host": "app.example.com",
@@ -135,7 +135,7 @@ describe("GET /auth/callback", () => {
 
     expect(exchangeCodeForSessionMock).not.toHaveBeenCalled();
     expect(response.headers.get("location")).toBe(
-      "https://app.example.com/login?error=oauth_provider_error",
+      "https://app.example.com/login?error=oauth_provider_error&next=%2Fdashboard%2Fsettings",
     );
     warnSpy.mockRestore();
   });
