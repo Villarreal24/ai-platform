@@ -20,6 +20,8 @@ export interface BrowserCallbackUrlOptions {
 export interface ResolveOriginEnv {
   siteUrl?: string;
   vercelUrl?: string;
+  vercelBranchUrl?: string;
+  vercelProductionUrl?: string;
   nodeEnv?: string;
 }
 
@@ -161,26 +163,33 @@ export function resolvePublicOrigin(
     return parsedRequestUrl.origin;
   }
 
-  const configuredSiteOrigin = parseNormalizedOrigin(
-    env.siteUrl !== undefined ? env.siteUrl : process.env.NEXT_PUBLIC_SITE_URL,
-  );
-  const configuredVercelOrigin = parseNormalizedOrigin(
-    env.vercelUrl !== undefined
-      ? env.vercelUrl
-      : process.env.NEXT_PUBLIC_VERCEL_URL,
+  const configuredOrigins = [
+    parseNormalizedOrigin(
+      env.siteUrl !== undefined ? env.siteUrl : process.env.NEXT_PUBLIC_SITE_URL,
+    ),
+    parseNormalizedOrigin(
+      env.vercelProductionUrl !== undefined
+        ? env.vercelProductionUrl
+        : process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    ),
+    parseNormalizedOrigin(
+      env.vercelUrl !== undefined
+        ? env.vercelUrl
+        : (process.env.NEXT_PUBLIC_VERCEL_URL ?? process.env.VERCEL_URL),
+    ),
+    parseNormalizedOrigin(
+      env.vercelBranchUrl !== undefined
+        ? env.vercelBranchUrl
+        : process.env.VERCEL_BRANCH_URL,
+    ),
+  ].filter((origin): origin is string => origin !== null);
+
+  const canonicalOrigin = configuredOrigins[0] ?? null;
+  const trustedHosts = new Set<string>(
+    configuredOrigins.map((origin) => new URL(origin).host.toLowerCase()),
   );
 
-  const trustedHosts = new Set<string>();
-  if (configuredSiteOrigin) {
-    trustedHosts.add(new URL(configuredSiteOrigin).host.toLowerCase());
-  }
-  if (configuredVercelOrigin) {
-    trustedHosts.add(new URL(configuredVercelOrigin).host.toLowerCase());
-  }
-  if (!isLoopbackHostname(parsedRequestUrl.hostname)) {
-    trustedHosts.add(parsedRequestUrl.host.toLowerCase());
-  }
-
+  // Never trust incoming Host or X-Forwarded-Host unless explicitly matched against server-configured origins.
   const trustedForwardedOrigin = parseTrustedForwardedOrigin(
     request.headers.get("x-forwarded-host"),
     trustedHosts,
@@ -189,11 +198,14 @@ export function resolvePublicOrigin(
     return trustedForwardedOrigin;
   }
 
-  if (isLoopbackHostname(parsedRequestUrl.hostname)) {
-    const fallbackOrigin = configuredSiteOrigin ?? configuredVercelOrigin;
-    if (fallbackOrigin) {
-      return fallbackOrigin;
-    }
+  if (canonicalOrigin) {
+    return canonicalOrigin;
+  }
+
+  if (nodeEnv === "production") {
+    throw new Error(
+      "Missing required environment variable: NEXT_PUBLIC_SITE_URL or NEXT_PUBLIC_VERCEL_URL",
+    );
   }
 
   return parsedRequestUrl.origin;

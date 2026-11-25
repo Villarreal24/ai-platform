@@ -150,4 +150,37 @@ describe("GET /auth/callback", () => {
       "https://app.example.com/login?error=auth_callback_failed",
     );
   });
+
+  it("returns structured 500 ApiResponse when production canonical origin env is missing", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const mutableEnv = process.env as Record<string, string | undefined>;
+    const originalNodeEnv = mutableEnv.NODE_ENV;
+    delete mutableEnv.NEXT_PUBLIC_SITE_URL;
+    delete mutableEnv.NEXT_PUBLIC_VERCEL_URL;
+    delete mutableEnv.VERCEL_URL;
+    delete mutableEnv.VERCEL_BRANCH_URL;
+    delete mutableEnv.VERCEL_PROJECT_PRODUCTION_URL;
+    mutableEnv.NODE_ENV = "production";
+
+    try {
+      const request = new Request("https://attacker.example/auth/callback?code=pkce-123");
+      const response = await GET(request);
+      const payload = (await response.json()) as {
+        ok: boolean;
+        error?: { code: string; message: string };
+      };
+
+      expect(response.status).toBe(500);
+      expect(payload).toEqual({
+        ok: false,
+        error: {
+          code: "AUTH_ORIGIN_MISCONFIGURED",
+          message: "Server public URL is not configured.",
+        },
+      });
+    } finally {
+      mutableEnv.NODE_ENV = originalNodeEnv;
+      warnSpy.mockRestore();
+    }
+  });
 });

@@ -4,7 +4,27 @@ import { resolvePublicOrigin, sanitizeNextPath } from "@/utils/supabase/url";
 
 export async function GET(request: Request): Promise<NextResponse> {
   const { searchParams } = new URL(request.url);
-  const publicOrigin = resolvePublicOrigin(request);
+
+  let publicOrigin: string;
+  try {
+    publicOrigin = resolvePublicOrigin(request);
+  } catch (err) {
+    console.warn(
+      "[auth-callback] Failed to resolve canonical public origin:",
+      err instanceof Error ? err.message : "unknown_error",
+    );
+    return NextResponse.json(
+      {
+        ok: false,
+        error: {
+          code: "AUTH_ORIGIN_MISCONFIGURED",
+          message: "Server public URL is not configured.",
+        },
+      },
+      { status: 500 },
+    );
+  }
+
   const code = searchParams.get("code");
   const providerError = searchParams.get("error");
   const next = sanitizeNextPath(searchParams.get("next"), "/dashboard");

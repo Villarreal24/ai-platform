@@ -28,8 +28,10 @@ test.describe("Platform Auth & Navigation Smoke Suite", () => {
     await page.goto("/login?error=auth_callback_failed", {
       waitUntil: "domcontentloaded",
     });
-    await expect(page.getByRole("alert")).toContainText(
-      /sign-in link or session expired/i,
-    );
+    await expect(
+      page
+        .getByRole("alert")
+        .filter({ hasText: /sign-in link or session expired/i }),
+    ).toBeVisible();
   });
 });

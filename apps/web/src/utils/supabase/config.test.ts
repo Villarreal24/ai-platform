@@ -178,6 +178,17 @@ describe("Supabase environment config & client factories", () => {
       expect(() =>
         passedOptions.cookies.setAll([{ name: "sb-test-auth-token", value: "fresh" }]),
       ).not.toThrow();
+
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      setMock.mockImplementationOnce(() => {
+        throw new Error("Cookie serialization failed");
+      });
+      passedOptions.cookies.setAll([{ name: "sb-test-auth-token", value: "fresh" }]);
+      expect(warnSpy).toHaveBeenCalledWith(
+        "[supabase-server] Failed to write session cookies:",
+        "Cookie serialization failed",
+      );
+      warnSpy.mockRestore();
     });
   });
 });

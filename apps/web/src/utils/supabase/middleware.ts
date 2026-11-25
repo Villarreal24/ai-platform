@@ -60,9 +60,19 @@ export async function updateSession(
 
   // Always await getUser() so @supabase/ssr can verify the session and flush
   // refreshed/cleared cookies onto `response` (or any redirect response).
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  let user: unknown = null;
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    if (error) {
+      console.warn("[proxy] Failed to verify user session:", error.message);
+    }
+    user = data.user;
+  } catch (err) {
+    console.warn(
+      "[proxy] Unexpected auth error during session check:",
+      err instanceof Error ? err.message : "unknown_error",
+    );
+  }
 
   const pathname = request.nextUrl?.pathname;
   if (pathname) {

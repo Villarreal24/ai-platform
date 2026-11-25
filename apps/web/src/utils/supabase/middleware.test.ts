@@ -241,4 +241,29 @@ describe("updateSession proxy middleware", () => {
       { path: "/" },
     );
   });
+
+  it("degrades gracefully when auth.getUser throws, allowing /login and protecting /dashboard", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    getUserMock.mockRejectedValueOnce(new Error("Supabase network timeout"));
+
+    const loginRes = (await updateSession(makeRequest([], "/login"))) as unknown as {
+      kind: string;
+    };
+    expect(loginRes.kind).toBe("next");
+    expect(warnSpy).toHaveBeenCalledWith(
+      "[proxy] Unexpected auth error during session check:",
+      "Supabase network timeout",
+    );
+
+    getUserMock.mockResolvedValueOnce({
+      data: { user: null },
+      error: { message: "Auth session missing" },
+    });
+    const dashRes = (await updateSession(
+      makeRequest([], "/dashboard"),
+    )) as unknown as { kind: string; url: string };
+    expect(dashRes.kind).toBe("redirect");
+    expect(dashRes.url).toBe("http://localhost:3000/login?next=%2Fdashboard");
+    warnSpy.mockRestore();
+  });
 });

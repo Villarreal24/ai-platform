@@ -101,8 +101,8 @@ describe("Supabase auth URL helpers", () => {
       ).toBe("https://app.example.com");
     });
 
-    it("rejects spoofed x-forwarded-host headers not in trusted allowlist", () => {
-      const request = new Request("http://localhost:3000/auth/callback?code=abc", {
+    it("rejects spoofed x-forwarded-host and forged Host header in production", () => {
+      const request = new Request("https://attacker.example/auth/callback?code=abc", {
         headers: {
           "x-forwarded-host": "evil.example, app.example.com",
         },
@@ -116,6 +116,22 @@ describe("Supabase auth URL helpers", () => {
       ).toBe("https://app.example.com");
     });
 
+    it("fails closed in production when no canonical site or vercel origin is configured", () => {
+      const request = new Request("https://attacker.example/auth/callback");
+
+      expect(() =>
+        resolvePublicOrigin(request, {
+          nodeEnv: "production",
+          siteUrl: "",
+          vercelUrl: "",
+          vercelBranchUrl: "",
+          vercelProductionUrl: "",
+        }),
+      ).toThrow(
+        "Missing required environment variable: NEXT_PUBLIC_SITE_URL or NEXT_PUBLIC_VERCEL_URL",
+      );
+    });
+
     it("rejects malformed or out-of-range-port x-forwarded-host headers without throwing", () => {
       for (const badHost of [
         "example.com:99999",
@@ -126,9 +142,12 @@ describe("Supabase auth URL helpers", () => {
         const request = new Request("https://safe.example.com/auth/callback", {
           headers: { "x-forwarded-host": badHost },
         });
-        expect(resolvePublicOrigin(request, { nodeEnv: "production" })).toBe(
-          "https://safe.example.com",
-        );
+        expect(
+          resolvePublicOrigin(request, {
+            nodeEnv: "production",
+            siteUrl: "https://safe.example.com",
+          }),
+        ).toBe("https://safe.example.com");
       }
     });
 
