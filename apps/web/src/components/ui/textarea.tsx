@@ -1,9 +1,18 @@
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
-export function Textarea({ className, ...props }: ComponentProps<"textarea">): React.ReactElement {
-  return <textarea data-slot="textarea" className={cn(
-    "w-full rounded-lg border border-surface-border bg-surface-raised px-3 py-2 text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50",
-    className,
-  )} {...props} />;
+export function Textarea({
+  className,
+  ...props
+}: ComponentProps<"textarea">): React.ReactElement {
+  return (
+    <textarea
+      data-slot="textarea"
+      className={cn(
+        "w-full rounded-lg border border-input bg-surface-raised px-3 py-2 text-sm text-text-primary placeholder:text-text-muted transition-colors duration-150 enabled:hover:cursor-pointer enabled:hover:border-interactive-border-hover enabled:hover:bg-interactive-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+        className,
+      )}
+      {...props}
+    />
+  );
 }

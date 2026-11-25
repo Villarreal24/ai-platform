@@ -46,12 +46,14 @@
   --success: #10b981;
   --warning: #f59e0b;
   --error: #ef4444;
+  --success-300: #6ee7b7;
   --success-400: #34d399;
   --success-500: #10b981;
   --success-600: #059669;
   --warning-400: #fbbf24;
   --warning-500: #f59e0b;
   --warning-600: #d97706;
+  --error-300: #fca5a5;
   --error-400: #f87171;
   --error-500: #ef4444;
   --error-600: #dc2626;
@@ -66,12 +68,24 @@
   --popover-foreground: var(--text-primary);
   --primary: var(--brand-500);
   --primary-foreground: var(--surface-base);
+  --primary-hover: var(--brand-600);
+  --primary-active: var(--brand-700);
+  --secondary: var(--surface-overlay);
+  --secondary-foreground: var(--text-primary);
+  --secondary-hover: var(--surface-raised);
   --muted: var(--surface-raised);
   --muted-foreground: var(--text-muted);
   --accent: var(--brand-400);
   --accent-foreground: var(--surface-base);
   --destructive: var(--error-500);
   --destructive-foreground: var(--text-primary);
+  --destructive-hover: var(--error-600);
+  --destructive-subtle: color-mix(in srgb, var(--error-500) 10%, transparent);
+  --destructive-subtle-hover: color-mix(in srgb, var(--error-600) 24%, var(--surface-base));
+  --interactive-surface-hover: var(--surface-base);
+  --interactive-ghost-hover: var(--surface-overlay);
+  --interactive-control-hover: color-mix(in srgb, var(--surface-raised) 65%, var(--surface-base));
+  --interactive-border-hover: var(--neutral-500);
   --border: var(--surface-border);
   --input: var(--surface-border);
   --ring: var(--brand-500);
@@ -114,6 +128,7 @@
   --color-neutral-950: var(--neutral-950);
 
   --color-success: var(--success);
+  --color-success-300: var(--success-300);
   --color-success-400: var(--success-400);
   --color-success-500: var(--success-500);
   --color-success-600: var(--success-600);
@@ -122,6 +137,7 @@
   --color-warning-500: var(--warning-500);
   --color-warning-600: var(--warning-600);
   --color-error: var(--error);
+  --color-error-300: var(--error-300);
   --color-error-400: var(--error-400);
   --color-error-500: var(--error-500);
   --color-error-600: var(--error-600);
@@ -133,12 +149,24 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-hover: var(--secondary-hover);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-subtle: var(--destructive-subtle);
+  --color-destructive-subtle-hover: var(--destructive-subtle-hover);
+  --color-interactive-surface-hover: var(--interactive-surface-hover);
+  --color-interactive-ghost-hover: var(--interactive-ghost-hover);
+  --color-interactive-control-hover: var(--interactive-control-hover);
+  --color-interactive-border-hover: var(--interactive-border-hover);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -146,6 +174,26 @@
   --font-display: var(--font-display);
   --font-body: var(--font-body);
   --font-sans: var(--font-body);
+}
+
+@layer base {
+  a[href],
+  button:not(:disabled),
+  select:not(:disabled),
+  input:not(:disabled),
+  textarea:not(:disabled),
+  summary,
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled,
+  [role="button"][aria-disabled="true"] {
+    cursor: not-allowed;
+  }
 }
 
 * {
