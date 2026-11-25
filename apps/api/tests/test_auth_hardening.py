@@ -293,3 +293,87 @@ async def test_webhook_endpoint_returns_401_without_header_and_enforces_uuid_and
                 }
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_webhook_endpoint_supports_idempotency_replay_and_conflict() -> None:
+    stored_rows: list[dict[str, object]] = []
+
+    class FakeWebhookQuery:
+        def __init__(self) -> None:
+            self._op = "select"
+            self._filters: dict[str, object] = {}
+            self._row: dict[str, object] | None = None
+
+        def select(self, *_args: object) -> FakeWebhookQuery:
+            self._op = "select"
+            return self
+
+        def eq(self, col: str, val: object) -> FakeWebhookQuery:
+            self._filters[col] = val
+            return self
+
+        def limit(self, *_args: object) -> FakeWebhookQuery:
+            return self
+
+        def insert(self, row: dict[str, object]) -> FakeWebhookQuery:
+            self._op = "insert"
+            self._row = row
+            return self
+
+        def execute(self) -> MagicMock:
+            if self._op == "select":
+                matches = [
+                    row
+                    for row in stored_rows
+                    if all(row.get(k) == v for k, v in self._filters.items())
+                ]
+                return MagicMock(data=matches[:1])
+            if self._row is not None:
+                stored_rows.append(self._row)
+            return MagicMock(data=[self._row])
+
+    fake_db = MagicMock()
+    fake_db.table.side_effect = lambda _name: FakeWebhookQuery()
+
+    app.dependency_overrides[verify_webhook_secret] = lambda: None
+    try:
+        with patch(
+            "ai_platform_api.routers.webhooks.get_admin_client",
+            return_value=fake_db,
+        ):
+            async with AsyncClient(
+                transport=ASGITransport(app=app), base_url="http://test"
+            ) as ac:
+                payload = {
+                    "tenant_id": "00000000-0000-0000-0000-000000000001",
+                    "source": "n8n",
+                    "event": "booking.synced",
+                    "payload": {"id": 123},
+                }
+                first = await ac.post(
+                    "/webhooks/n8n",
+                    json=payload,
+                    headers={"Idempotency-Key": "wh-key-1"},
+                )
+                assert first.status_code == 202
+                assert len(stored_rows) == 1
+
+                replay = await ac.post(
+                    "/webhooks/n8n",
+                    json=payload,
+                    headers={"Idempotency-Key": "wh-key-1"},
+                )
+                assert replay.status_code == 202
+                assert len(stored_rows) == 1
+
+                conflict = await ac.post(
+                    "/webhooks/n8n",
+                    json={**payload, "event": "booking.cancelled"},
+                    headers={"Idempotency-Key": "wh-key-1"},
+                )
+                assert conflict.status_code == 409
+                assert conflict.json()["error"]["code"] == "idempotency_key_conflict"
+                assert len(stored_rows) == 1
+    finally:
+        app.dependency_overrides.clear()

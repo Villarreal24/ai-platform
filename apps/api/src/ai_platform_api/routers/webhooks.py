@@ -1,13 +1,33 @@
 """Webhooks router (Tier 2 — System / HMAC)."""
 
-from fastapi import APIRouter, Depends, status
+import hashlib
+import json
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Header, status
 
 from ai_platform_api.clients.supabase import get_admin_client
 from ai_platform_api.envelope import ApiResponse
+from ai_platform_api.errors import ConflictException
 from ai_platform_api.schemas.webhook import N8NWebhookPayload, WebhookAcceptedResponse
 from ai_platform_api.security.webhooks import verify_webhook_secret
 
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
+
+
+def _compute_webhook_hash(payload: N8NWebhookPayload) -> str:
+    canonical = json.dumps(
+        {
+            "tenant_id": str(payload.tenant_id),
+            "source": payload.source,
+            "event": payload.event,
+            "payload": payload.payload,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 @router.post(
@@ -18,6 +38,10 @@ router = APIRouter(prefix="/webhooks", tags=["webhooks"])
         status.HTTP_401_UNAUTHORIZED: {
             "model": ApiResponse[None],
             "description": "Missing or invalid X-Webhook-Secret header",
+        },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiResponse[None],
+            "description": "Idempotency-Key reused with a different webhook payload",
         },
         status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "model": ApiResponse[None],
@@ -33,21 +57,55 @@ router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 )
 def receive_n8n_event(
     payload: N8NWebhookPayload,
+    idempotency_key: Annotated[
+        str | None,
+        Header(
+            alias="Idempotency-Key",
+            min_length=1,
+            max_length=128,
+            description="Optional tenant-scoped idempotency key to prevent duplicate event ingestion on retries",
+        ),
+    ] = None,
 ) -> ApiResponse[WebhookAcceptedResponse]:
     """Ingest webhook event from n8n into ai_events using service role (bypasses RLS)."""
     admin_db = get_admin_client()
+    workspace_id = str(payload.tenant_id)
+    cleaned_key = idempotency_key.strip() if idempotency_key else None
+    request_hash = _compute_webhook_hash(payload) if cleaned_key else None
 
-    admin_db.table("ai_events").insert(
-        {
-            "workspace_id": str(payload.tenant_id),
-            "type": "webhook.received",
-            "message": f"[{payload.source}] {payload.event}",
-            "metadata": {
-                "source": payload.source,
-                "event": payload.event,
-                "raw": payload.payload,
-            },
-        }
-    ).execute()
+    if cleaned_key:
+        existing_res = (
+            admin_db.table("ai_events")
+            .select("id, metadata")
+            .eq("workspace_id", workspace_id)
+            .eq("idempotency_key", cleaned_key)
+            .limit(1)
+            .execute()
+        )
+        if existing_res.data:
+            existing_meta = existing_res.data[0].get("metadata") or {}
+            if existing_meta.get("idempotency_request_hash") != request_hash:
+                raise ConflictException(
+                    code="idempotency_key_conflict",
+                    message="Idempotency-Key was already used with a different webhook payload",
+                )
+            return ApiResponse(ok=True, data=WebhookAcceptedResponse(accepted=True))
+
+    metadata: dict[str, object] = {
+        "source": payload.source,
+        "event": payload.event,
+        "raw": payload.payload,
+    }
+    row: dict[str, object] = {
+        "workspace_id": workspace_id,
+        "type": "webhook.received",
+        "message": f"[{payload.source}] {payload.event}",
+        "metadata": metadata,
+    }
+    if cleaned_key and request_hash:
+        metadata["idempotency_request_hash"] = request_hash
+        row["idempotency_key"] = cleaned_key
+
+    admin_db.table("ai_events").insert(row).execute()
 
     return ApiResponse(ok=True, data=WebhookAcceptedResponse(accepted=True))

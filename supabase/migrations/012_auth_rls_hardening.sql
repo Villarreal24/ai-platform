@@ -36,9 +36,10 @@ REVOKE ALL ON FUNCTION public.is_workspace_member(UUID, TEXT[])
 GRANT EXECUTE ON FUNCTION public.is_workspace_member(UUID, TEXT[])
   TO authenticated, service_role;
 
--- 2. Ensure ai_events.type exists across minimal test shims and harden RLS policies
+-- 2. Ensure ai_events.type and idempotency_key exist across minimal test shims and harden RLS policies
 ALTER TABLE public.ai_events
-  ADD COLUMN IF NOT EXISTS type TEXT;
+  ADD COLUMN IF NOT EXISTS type TEXT,
+  ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
 
 -- workspace_members: remove recursive self-reference on INSERT
 ALTER POLICY "workspace_members_insert" ON public.workspace_members
@@ -378,8 +379,15 @@ CREATE INDEX IF NOT EXISTS idx_payments_workspace_id
   ON public.payments (workspace_id);
 CREATE INDEX IF NOT EXISTS idx_ai_events_workspace_id
   ON public.ai_events (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_ai_events_type
+  ON public.ai_events (type);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_ai_events_workspace_idempotency_key
+  ON public.ai_events (workspace_id, idempotency_key)
+  WHERE idempotency_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_integrations_workspace_id
   ON public.integrations (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_workspace_invitations_email
+  ON public.workspace_invitations (email);
 CREATE INDEX IF NOT EXISTS idx_workspace_invitations_accepted_by
   ON public.workspace_invitations (accepted_by);
 
