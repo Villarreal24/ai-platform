@@ -377,3 +377,78 @@ async def test_webhook_endpoint_supports_idempotency_replay_and_conflict() -> No
                 assert len(stored_rows) == 1
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_webhook_endpoint_handles_concurrent_unique_violation_race() -> None:
+    winning_row: dict[str, object] = {}
+
+    class UniqueRaceError(Exception):
+        code = "23505"
+
+    class RacingWebhookQuery:
+        def __init__(self, state: dict[str, int]) -> None:
+            self._state = state
+            self._op = "select"
+
+        def select(self, *_args: object) -> RacingWebhookQuery:
+            self._op = "select"
+            return self
+
+        def eq(self, *_args: object) -> RacingWebhookQuery:
+            return self
+
+        def limit(self, *_args: object) -> RacingWebhookQuery:
+            return self
+
+        def insert(self, row: dict[str, object]) -> RacingWebhookQuery:
+            self._op = "insert"
+            if not winning_row:
+                winning_row.update(row)
+            return self
+
+        def execute(self) -> MagicMock:
+            if self._op == "select":
+                self._state["selects"] += 1
+                # First select sees empty (race window); post-23505 re-read sees the winner.
+                if self._state["selects"] % 2 == 1:
+                    return MagicMock(data=[])
+                return MagicMock(data=[winning_row])
+            raise UniqueRaceError("duplicate key value violates unique constraint")
+
+    state = {"selects": 0}
+    fake_db = MagicMock()
+    fake_db.table.side_effect = lambda _name: RacingWebhookQuery(state)
+
+    app.dependency_overrides[verify_webhook_secret] = lambda: None
+    try:
+        with patch(
+            "ai_platform_api.routers.webhooks.get_admin_client",
+            return_value=fake_db,
+        ):
+            async with AsyncClient(
+                transport=ASGITransport(app=app), base_url="http://test"
+            ) as ac:
+                payload = {
+                    "tenant_id": "00000000-0000-0000-0000-000000000001",
+                    "source": "n8n",
+                    "event": "booking.synced",
+                    "payload": {"id": 123},
+                }
+                raced_replay = await ac.post(
+                    "/webhooks/n8n",
+                    json=payload,
+                    headers={"Idempotency-Key": "wh-race-1"},
+                )
+                assert raced_replay.status_code == 202
+                assert raced_replay.json()["ok"] is True
+
+                raced_conflict = await ac.post(
+                    "/webhooks/n8n",
+                    json={**payload, "event": "booking.different"},
+                    headers={"Idempotency-Key": "wh-race-1"},
+                )
+                assert raced_conflict.status_code == 409
+                assert raced_conflict.json()["error"]["code"] == "idempotency_key_conflict"
+    finally:
+        app.dependency_overrides.clear()

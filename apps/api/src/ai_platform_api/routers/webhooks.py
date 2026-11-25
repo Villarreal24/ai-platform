@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, status
 
@@ -28,6 +28,37 @@ def _compute_webhook_hash(payload: N8NWebhookPayload) -> str:
         default=str,
     )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _is_unique_violation(exc: Exception) -> bool:
+    code = getattr(exc, "code", None)
+    return str(code) == "23505" or "23505" in str(exc) or "uq_ai_events_workspace_idempotency_key" in str(exc)
+
+
+def _lookup_idempotent_replay(
+    admin_db: Any,
+    workspace_id: str,
+    idempotency_key: str,
+    request_hash: str,
+) -> bool:
+    existing_res = (
+        admin_db.table("ai_events")
+        .select("id, metadata")
+        .eq("workspace_id", workspace_id)
+        .eq("idempotency_key", idempotency_key)
+        .limit(1)
+        .execute()
+    )
+    if not existing_res.data:
+        return False
+
+    existing_meta = existing_res.data[0].get("metadata") or {}
+    if existing_meta.get("idempotency_request_hash") != request_hash:
+        raise ConflictException(
+            code="idempotency_key_conflict",
+            message="Idempotency-Key was already used with a different webhook payload",
+        )
+    return True
 
 
 @router.post(
@@ -73,23 +104,12 @@ def receive_n8n_event(
     cleaned_key = idempotency_key.strip() if idempotency_key else None
     request_hash = _compute_webhook_hash(payload) if cleaned_key else None
 
-    if cleaned_key:
-        existing_res = (
-            admin_db.table("ai_events")
-            .select("id, metadata")
-            .eq("workspace_id", workspace_id)
-            .eq("idempotency_key", cleaned_key)
-            .limit(1)
-            .execute()
-        )
-        if existing_res.data:
-            existing_meta = existing_res.data[0].get("metadata") or {}
-            if existing_meta.get("idempotency_request_hash") != request_hash:
-                raise ConflictException(
-                    code="idempotency_key_conflict",
-                    message="Idempotency-Key was already used with a different webhook payload",
-                )
-            return ApiResponse(ok=True, data=WebhookAcceptedResponse(accepted=True))
+    if (
+        cleaned_key
+        and request_hash
+        and _lookup_idempotent_replay(admin_db, workspace_id, cleaned_key, request_hash)
+    ):
+        return ApiResponse(ok=True, data=WebhookAcceptedResponse(accepted=True))
 
     metadata: dict[str, object] = {
         "source": payload.source,
@@ -106,6 +126,16 @@ def receive_n8n_event(
         metadata["idempotency_request_hash"] = request_hash
         row["idempotency_key"] = cleaned_key
 
-    admin_db.table("ai_events").insert(row).execute()
+    try:
+        admin_db.table("ai_events").insert(row).execute()
+    except Exception as exc:
+        if (
+            cleaned_key
+            and request_hash
+            and _is_unique_violation(exc)
+            and _lookup_idempotent_replay(admin_db, workspace_id, cleaned_key, request_hash)
+        ):
+            return ApiResponse(ok=True, data=WebhookAcceptedResponse(accepted=True))
+        raise
 
     return ApiResponse(ok=True, data=WebhookAcceptedResponse(accepted=True))
