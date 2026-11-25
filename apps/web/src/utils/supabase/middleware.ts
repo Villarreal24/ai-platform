@@ -9,6 +9,20 @@ type CookieToSet = {
   options?: Record<string, unknown>;
 };
 
+type AuthErrorLike = {
+  name?: string;
+  message: string;
+  status?: number;
+};
+
+function isAuthServiceError(error: AuthErrorLike): boolean {
+  return (
+    error.name === "AuthRetryableFetchError" ||
+    error.status === 0 ||
+    (typeof error.status === "number" && error.status >= 500)
+  );
+}
+
 function createRedirectWithCookies(
   url: URL,
   cookiesToApply: CookieToSet[],
@@ -66,6 +80,9 @@ export async function updateSession(
     const { data, error } = await supabase.auth.getUser();
     if (error) {
       console.warn("[proxy] Failed to verify user session:", error.message);
+      if (isAuthServiceError(error)) {
+        authServiceUnavailable = true;
+      }
     }
     user = data.user;
   } catch (err) {

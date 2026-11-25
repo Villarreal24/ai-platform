@@ -275,7 +275,47 @@ describe("updateSession proxy middleware", () => {
 
     getUserMock.mockResolvedValueOnce({
       data: { user: null },
-      error: { message: "Auth session missing" },
+      error: {
+        name: "AuthRetryableFetchError",
+        status: 0,
+        message: "Failed to fetch",
+      },
+    });
+    const retryableOutageRes = (await updateSession(
+      makeRequest([], "/dashboard"),
+    )) as unknown as {
+      kind: string;
+      status: number;
+      body: { ok: boolean; error: { code: string } };
+    };
+    expect(retryableOutageRes.kind).toBe("json");
+    expect(retryableOutageRes.status).toBe(503);
+    expect(retryableOutageRes.body.error.code).toBe("AUTH_SERVICE_UNAVAILABLE");
+
+    getUserMock.mockResolvedValueOnce({
+      data: { user: null },
+      error: {
+        name: "AuthApiError",
+        status: 503,
+        message: "Service Unavailable",
+      },
+    });
+    const server5xxRes = (await updateSession(
+      makeRequest([], "/dashboard"),
+    )) as unknown as {
+      kind: string;
+      status: number;
+    };
+    expect(server5xxRes.kind).toBe("json");
+    expect(server5xxRes.status).toBe(503);
+
+    getUserMock.mockResolvedValueOnce({
+      data: { user: null },
+      error: {
+        name: "AuthSessionMissingError",
+        status: 400,
+        message: "Auth session missing",
+      },
     });
     const dashRes = (await updateSession(
       makeRequest([], "/dashboard"),
