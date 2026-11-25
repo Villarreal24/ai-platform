@@ -29,12 +29,10 @@ app = FastAPI(
     openapi_url="/openapi.json",
 )
 
-# CORS middleware
+# CORS middleware — always use explicit origins when allow_credentials=True
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.allowed_origins
-    if settings.app_env == "production"
-    else ["*"],
+    allow_origins=settings.get_cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

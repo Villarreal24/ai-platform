@@ -151,14 +151,19 @@ async def test_webhook_endpoint():
                 res = await ac.post(
                     "/webhooks/n8n",
                     json={
-                        "tenant_id": "ws-1",
+                        "tenant_id": "00000000-0000-0000-0000-000000000001",
                         "source": "n8n",
                         "event": "booking.synced",
                         "payload": {"id": 123},
                     },
                 )
                 assert res.status_code == 202
-                assert res.json() == {"accepted": True}
+                assert res.json() == {
+                    "ok": True,
+                    "data": {"accepted": True},
+                    "error": None,
+                    "meta": None,
+                }
     finally:
         app.dependency_overrides.clear()
 

@@ -53,6 +53,7 @@ COPY --from=builder --chown=app:app /builder/.venv /app/.venv
 COPY --from=builder --chown=app:app /builder/apps/api /app/apps/api
 
 ENV PATH="/app/.venv/bin:${PATH}" \
+    APP_ENV=production \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH=/app/apps/api/src:/app/apps/api:/app

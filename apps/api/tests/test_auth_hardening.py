@@ -1,0 +1,237 @@
+"""Behavior-first tests for Phase 3 backend auth, config, CORS, JWT issuer, and webhook hardening."""
+
+import inspect
+import time
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import jwt
+import pytest
+from fastapi.security import HTTPAuthorizationCredentials
+from httpx import ASGITransport, AsyncClient
+from main import app
+from pydantic import ValidationError
+
+from ai_platform_api.config import Settings, settings
+from ai_platform_api.errors import AppException, ForbiddenException, PaymentRequiredException, UnauthorizedException
+from ai_platform_api.routers.webhooks import receive_n8n_event
+from ai_platform_api.security.admin import get_admin_context
+from ai_platform_api.security.dependencies import get_tenant_context, require_workspace_owner_or_admin
+from ai_platform_api.security.jwt import AuthenticatedUser, get_current_user
+from ai_platform_api.security.webhooks import verify_webhook_secret
+from ai_platform_api.services.tenant_resolution import resolve_tenant_membership
+
+
+def _make_jwt(
+    *,
+    issuer: str | None = None,
+    include_issuer: bool = True,
+    expires_in: int = 3600,
+    email_verified: bool | None = None,
+) -> str:
+    now = int(time.time())
+    payload: dict[str, object] = {
+        "sub": "user-123",
+        "email": "owner@example.com",
+        "aud": "authenticated",
+        "iat": now,
+        "exp": now + expires_in,
+        "app_metadata": {},
+        "user_metadata": {},
+    }
+    if include_issuer:
+        payload["iss"] = issuer or f"{settings.supabase_url.rstrip('/')}/auth/v1"
+    if email_verified is not None:
+        payload["email_verified"] = email_verified
+    return jwt.encode(payload, settings.supabase_jwt_secret, algorithm="HS256")
+
+
+def test_dockerfile_sets_production_app_env() -> None:
+    dockerfile = Path(__file__).resolve().parents[1] / "Dockerfile"
+    text = dockerfile.read_text(encoding="utf-8")
+    assert "APP_ENV=production" in text
+
+
+def test_settings_rejects_placeholder_secrets_and_wildcard_cors_in_production() -> None:
+    base_prod: dict[str, object] = {
+        "app_env": "production",
+        "supabase_url": "https://prod.supabase.co",
+        "supabase_publishable_key": "sb_publishable_real_key",
+        "supabase_service_role_key": "real-service-role-key",
+        "supabase_jwt_secret": "real-jwt-secret-with-more-than-thirty-two-bytes",
+        "webhook_secret": "real-webhook-secret-1234",
+        "allowed_origins": ["https://app.example.com"],
+    }
+
+    with pytest.raises(ValidationError):
+        Settings(app_env="production")
+
+    for overrides in (
+        {"supabase_url": "http://localhost:54321"},
+        {"supabase_publishable_key": "placeholder-anon-key"},
+        {"supabase_service_role_key": "placeholder-service-role-key"},
+        {"supabase_jwt_secret": "short-secret"},
+        {"webhook_secret": "short"},
+        {"allowed_origins": ["*"]},
+        {"allowed_origins": []},
+    ):
+        with pytest.raises(ValidationError):
+            Settings(**{**base_prod, **overrides})
+
+    valid = Settings(**base_prod)
+    assert valid.get_cors_origins() == ["https://app.example.com"]
+
+
+def test_dev_cors_uses_explicit_local_origins_never_wildcard() -> None:
+    dev_settings = Settings(app_env="development")
+    origins = dev_settings.get_cors_origins()
+    assert "*" not in origins
+    assert "http://localhost:3000" in origins
+
+
+def test_auth_dependencies_and_webhook_router_are_sync_def_to_protect_event_loop() -> None:
+    assert not inspect.iscoroutinefunction(get_current_user)
+    assert not inspect.iscoroutinefunction(get_tenant_context)
+    assert not inspect.iscoroutinefunction(require_workspace_owner_or_admin)
+    assert not inspect.iscoroutinefunction(get_admin_context)
+    assert not inspect.iscoroutinefunction(verify_webhook_secret)
+    assert not inspect.iscoroutinefunction(receive_n8n_event)
+
+
+def test_jwt_rejects_missing_or_mismatched_issuer_with_structured_code() -> None:
+    missing_iss = HTTPAuthorizationCredentials(
+        scheme="Bearer",
+        credentials=_make_jwt(include_issuer=False),
+    )
+    with pytest.raises(UnauthorizedException) as exc_missing:
+        get_current_user(missing_iss)
+    assert exc_missing.value.code == "invalid_token"
+
+    wrong_iss = HTTPAuthorizationCredentials(
+        scheme="Bearer",
+        credentials=_make_jwt(issuer="https://other-project.supabase.co/auth/v1"),
+    )
+    with pytest.raises(UnauthorizedException) as exc_wrong:
+        get_current_user(wrong_iss)
+    assert exc_wrong.value.code == "invalid_token"
+
+
+def test_jwt_accepts_minor_clock_skew_leeway_and_rejects_expired_with_token_expired_code() -> None:
+    slight_skew = HTTPAuthorizationCredentials(
+        scheme="Bearer",
+        credentials=_make_jwt(expires_in=-5),
+    )
+    user = get_current_user(slight_skew)
+    assert user.user_id == "user-123"
+
+    expired = HTTPAuthorizationCredentials(
+        scheme="Bearer",
+        credentials=_make_jwt(expires_in=-60),
+    )
+    with pytest.raises(UnauthorizedException) as exc_expired:
+        get_current_user(expired)
+    assert exc_expired.value.code == "token_expired"
+
+
+def test_tenant_resolution_blocks_unverified_email_invitation_claim_and_uses_payment_required_exception() -> None:
+    mock_admin = MagicMock()
+    mock_query = MagicMock()
+    mock_admin.table.return_value = mock_query
+    mock_query.select.return_value = mock_query
+    mock_query.eq.return_value = mock_query
+    mock_query.order.return_value = mock_query
+    mock_query.limit.return_value = mock_query
+    mock_query.execute.return_value = MagicMock(data=[])
+
+    unverified_user = AuthenticatedUser(
+        user_id="uid-1",
+        email="victim@example.com",
+        access_token="tok",
+        email_verified=False,
+    )
+    with pytest.raises(ForbiddenException) as exc_info:
+        resolve_tenant_membership(mock_admin, unverified_user, allow_auto_provisioning=False)
+    assert exc_info.value.code == "workspace_not_provisioned"
+    mock_admin.rpc.assert_not_called()
+
+    mock_query.execute.return_value = MagicMock(
+        data=[
+            {
+                "workspace_id": "ws-1",
+                "role": "owner",
+                "workspaces": {"id": "ws-1", "name": "WS", "is_active": False},
+            }
+        ]
+    )
+    with pytest.raises(PaymentRequiredException) as exc_inactive:
+        resolve_tenant_membership(mock_admin, unverified_user, allow_auto_provisioning=False)
+    assert exc_inactive.value.code == "workspace_inactive"
+
+
+def test_admin_and_webhook_auth_raise_structured_app_exceptions(monkeypatch: pytest.MonkeyPatch) -> None:
+    regular_user = AuthenticatedUser(user_id="u-1", email="u@example.com", access_token="tok")
+    with pytest.raises(ForbiddenException) as exc_admin:
+        get_admin_context(regular_user)
+    assert exc_admin.value.code == "platform_admin_required"
+
+    with pytest.raises(UnauthorizedException) as exc_bad_wh:
+        verify_webhook_secret("wrong-secret")
+    assert exc_bad_wh.value.code == "invalid_webhook_secret"
+
+    monkeypatch.setattr(settings, "webhook_secret", "")
+    with pytest.raises(AppException) as exc_unconfigured:
+        verify_webhook_secret("any")
+    assert exc_unconfigured.value.code == "webhook_secret_not_configured"
+
+
+@pytest.mark.asyncio
+async def test_webhook_endpoint_enforces_uuid_extra_forbid_and_returns_api_response() -> None:
+    mock_admin_db = MagicMock()
+    mock_query = MagicMock()
+    mock_admin_db.table.return_value = mock_query
+    mock_query.insert.return_value = mock_query
+    mock_query.execute.return_value = MagicMock(data=[])
+
+    app.dependency_overrides[verify_webhook_secret] = lambda: None
+    try:
+        with patch(
+            "ai_platform_api.routers.webhooks.get_admin_client",
+            return_value=mock_admin_db,
+        ):
+            async with AsyncClient(
+                transport=ASGITransport(app=app), base_url="http://test"
+            ) as ac:
+                bad_uuid = await ac.post(
+                    "/webhooks/n8n",
+                    json={"tenant_id": "not-a-uuid", "event": "booking.synced"},
+                )
+                assert bad_uuid.status_code == 422
+
+                extra_field = await ac.post(
+                    "/webhooks/n8n",
+                    json={
+                        "tenant_id": "00000000-0000-0000-0000-000000000001",
+                        "event": "booking.synced",
+                        "unexpected": "boom",
+                    },
+                )
+                assert extra_field.status_code == 422
+
+                ok_res = await ac.post(
+                    "/webhooks/n8n",
+                    json={
+                        "tenant_id": "00000000-0000-0000-0000-000000000001",
+                        "source": "n8n",
+                        "event": "booking.synced",
+                        "payload": {"id": 123},
+                    },
+                )
+                assert ok_res.status_code == 202
+                assert ok_res.json() == {
+                    "ok": True,
+                    "data": {"accepted": True},
+                    "error": None,
+                    "meta": None,
+                }
+    finally:
+        app.dependency_overrides.clear()
