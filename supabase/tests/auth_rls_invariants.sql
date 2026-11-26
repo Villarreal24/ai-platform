@@ -38,6 +38,9 @@ DECLARE
 BEGIN
   -- 1. Verify required B-tree indexes exist
   FOREACH v_idx IN ARRAY ARRAY[
+    'idx_workspace_members_user_id',
+    'idx_workspace_members_workspace_id',
+    'idx_workspace_members_role',
     'idx_clients_workspace_id',
     'idx_bookings_workspace_id',
     'idx_payments_workspace_id',
@@ -45,6 +48,8 @@ BEGIN
     'idx_ai_events_type',
     'uq_ai_events_workspace_idempotency_key',
     'idx_integrations_workspace_id',
+    'idx_workspace_invitations_workspace_id',
+    'idx_workspace_invitations_status',
     'idx_workspace_invitations_email',
     'idx_workspace_invitations_accepted_by'
   ]

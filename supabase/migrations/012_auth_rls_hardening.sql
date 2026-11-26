@@ -465,7 +465,13 @@ GRANT EXECUTE ON FUNCTION public.ensure_auto_provisioned_workspace(UUID, TEXT) T
 REVOKE ALL ON FUNCTION public.guard_booking_service_snapshot() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.guard_booking_service_snapshot() TO authenticated, service_role;
 
--- 5. Add missing dedicated B-tree indexes on RLS workspace_id & FK columns
+-- 5. Ensure dedicated B-tree indexes exist on every RLS predicate & FK column
+CREATE INDEX IF NOT EXISTS idx_workspace_members_user_id
+  ON public.workspace_members (user_id);
+CREATE INDEX IF NOT EXISTS idx_workspace_members_workspace_id
+  ON public.workspace_members (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_workspace_members_role
+  ON public.workspace_members (role);
 CREATE INDEX IF NOT EXISTS idx_clients_workspace_id
   ON public.clients (workspace_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_workspace_id
@@ -481,6 +487,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_ai_events_workspace_idempotency_key
   WHERE idempotency_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_integrations_workspace_id
   ON public.integrations (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_workspace_invitations_workspace_id
+  ON public.workspace_invitations (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_workspace_invitations_status
+  ON public.workspace_invitations (status);
 CREATE INDEX IF NOT EXISTS idx_workspace_invitations_email
   ON public.workspace_invitations (email);
 CREATE INDEX IF NOT EXISTS idx_workspace_invitations_accepted_by
