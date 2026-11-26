@@ -465,5 +465,14 @@ async def test_webhook_endpoint_handles_concurrent_unique_violation_race() -> No
                 )
                 assert malformed_meta.status_code == 409
                 assert malformed_meta.json()["error"]["code"] == "idempotency_key_conflict"
+
+                # Whitespace-only Idempotency-Key must be rejected (422), never silently treated as unkeyed
+                blank_key = await ac.post(
+                    "/webhooks/n8n",
+                    json=payload,
+                    headers={"Idempotency-Key": "   "},
+                )
+                assert blank_key.status_code == 422
+                assert blank_key.json()["error"]["code"] == "invalid_idempotency_key"
     finally:
         app.dependency_overrides.clear()

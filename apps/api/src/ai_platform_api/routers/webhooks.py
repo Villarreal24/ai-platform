@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Header, status
 
 from ai_platform_api.clients.supabase import get_admin_client
 from ai_platform_api.envelope import ApiResponse
-from ai_platform_api.errors import ConflictException
+from ai_platform_api.errors import AppException, ConflictException
 from ai_platform_api.schemas.webhook import N8NWebhookPayload, WebhookAcceptedResponse
 from ai_platform_api.security.webhooks import verify_webhook_secret
 
@@ -80,7 +80,7 @@ def _lookup_idempotent_replay(
         },
         status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "model": ApiResponse[None],
-            "description": "Invalid webhook request payload",
+            "description": "Invalid webhook request payload or Idempotency-Key header",
         },
         status.HTTP_500_INTERNAL_SERVER_ERROR: {
             "model": ApiResponse[None],
@@ -105,7 +105,15 @@ def receive_n8n_event(
     """Ingest webhook event from n8n into ai_events using service role (bypasses RLS)."""
     admin_db = get_admin_client()
     workspace_id = str(payload.tenant_id)
-    cleaned_key = idempotency_key.strip() if idempotency_key else None
+    cleaned_key: str | None = None
+    if idempotency_key is not None:
+        cleaned_key = idempotency_key.strip()
+        if not cleaned_key:
+            raise AppException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                code="invalid_idempotency_key",
+                message="Idempotency-Key header must not be empty or whitespace-only",
+            )
     request_hash = _compute_webhook_hash(payload) if cleaned_key else None
 
     if (

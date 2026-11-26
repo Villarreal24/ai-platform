@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1.7
 # Production-ready Dockerfile for the FastAPI backend.
-# Used by Railway for production deployment and by docker compose for local dev
-# (with `command:` override in docker-compose.yml using `fastapi dev`).
+# Defaults to fail-closed production mode (`APP_ENV=production`) for Railway deployment.
+# Local development via docker-compose.yml overrides `command:` (`fastapi dev`) and
+# explicitly sets `environment: APP_ENV=development` (pass `--build-arg APP_ENV=development`
+# when building a standalone local dev image without Compose runtime env overrides).
 
 ARG PYTHON_VERSION=3.14.7
 
@@ -52,8 +54,10 @@ COPY --from=builder /usr/bin/tini /usr/bin/tini
 COPY --from=builder --chown=app:app /builder/.venv /app/.venv
 COPY --from=builder --chown=app:app /builder/apps/api /app/apps/api
 
+ARG APP_ENV=production
+
 ENV PATH="/app/.venv/bin:${PATH}" \
-    APP_ENV=production \
+    APP_ENV=${APP_ENV} \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH=/app/apps/api/src:/app/apps/api:/app
