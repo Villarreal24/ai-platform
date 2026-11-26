@@ -71,6 +71,10 @@ BEGIN
 END;
 $$;
 
+-- PostgreSQL evaluates RLS predicates as the invoking `authenticated` role, so helper
+-- execution must be granted to `authenticated`; placing this SECURITY DEFINER helper
+-- in non-exposed `private` schema blocks PostgREST `/rpc/` invocation while binding
+-- strictly to the caller's own confirmed `(SELECT auth.uid())` row.
 REVOKE ALL ON FUNCTION private.is_confirmed_user_email(TEXT)
   FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION private.is_confirmed_user_email(TEXT)
@@ -171,7 +175,8 @@ CREATE POLICY "payments_insert" ON public.payments
   FOR INSERT TO authenticated
   WITH CHECK (private.is_workspace_member(workspace_id, NULL));
 
--- ai_events: block regular tenant members from forging admin.* audit records
+-- ai_events: preserve the 001_multi_tenant_auth contract allowing members to log
+-- non-privileged workspace events while blocking admin.* audit forgery
 -- (case-insensitive and immune to leading whitespace/tabs/newlines)
 CREATE POLICY "ai_events_select" ON public.ai_events
   FOR SELECT TO authenticated

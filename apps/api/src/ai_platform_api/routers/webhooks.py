@@ -104,7 +104,12 @@ def receive_n8n_event(
         ),
     ] = None,
 ) -> ApiResponse[WebhookAcceptedResponse]:
-    """Ingest webhook event from n8n into ai_events using service role (bypasses RLS)."""
+    """Ingest webhook event from n8n into ai_events using service role (bypasses RLS).
+
+    Tier 2 shared n8n integration routes multi-tenant events using the trusted system
+    X-Webhook-Secret credential verified by `verify_webhook_secret`, so tenant_id is
+    supplied by the internal automation pipeline rather than a per-tenant JWT.
+    """
     admin_db = get_admin_client()
     workspace_id = str(payload.tenant_id)
     cleaned_key: str | None = None
