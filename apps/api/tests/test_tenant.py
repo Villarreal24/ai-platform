@@ -3,9 +3,13 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from fastapi import HTTPException, status
+from fastapi import status
 
-from ai_platform_api.errors import AppException, ForbiddenException
+from ai_platform_api.errors import (
+    AppException,
+    ForbiddenException,
+    PaymentRequiredException,
+)
 from ai_platform_api.security.dependencies import (
     TenantContext,
     get_tenant_context,
@@ -24,10 +28,9 @@ def mock_user() -> AuthenticatedUser:
     )
 
 
-@pytest.mark.asyncio
-async def test_get_tenant_context_existing_active_membership(
+def test_get_tenant_context_existing_active_membership(
     mock_user: AuthenticatedUser,
-):
+) -> None:
     mock_admin = MagicMock()
     mock_query = MagicMock()
     mock_admin.table.return_value = mock_query
@@ -62,7 +65,7 @@ async def test_get_tenant_context_existing_active_membership(
         mock_user_client = MagicMock()
         mock_user_client_factory.return_value = mock_user_client
 
-        ctx: TenantContext = await get_tenant_context(mock_user)
+        ctx: TenantContext = get_tenant_context(mock_user)
 
         assert ctx.workspace_id == "ws-123"
         assert ctx.workspace_name == "Barberia Centro"
@@ -72,8 +75,7 @@ async def test_get_tenant_context_existing_active_membership(
         mock_user_client_factory.assert_called_once_with("fake-jwt-token")
 
 
-@pytest.mark.asyncio
-async def test_get_tenant_context_inactive_workspace(mock_user: AuthenticatedUser):
+def test_get_tenant_context_inactive_workspace(mock_user: AuthenticatedUser) -> None:
     mock_admin = MagicMock()
     mock_query = MagicMock()
     mock_admin.table.return_value = mock_query
@@ -100,16 +102,16 @@ async def test_get_tenant_context_inactive_workspace(mock_user: AuthenticatedUse
         "ai_platform_api.security.dependencies.get_admin_client",
         return_value=mock_admin,
     ):
-        with pytest.raises(HTTPException) as exc_info:
-            await get_tenant_context(mock_user)
+        with pytest.raises(PaymentRequiredException) as exc_info:
+            get_tenant_context(mock_user)
 
         assert exc_info.value.status_code == status.HTTP_402_PAYMENT_REQUIRED
+        assert exc_info.value.code == "workspace_inactive"
 
 
-@pytest.mark.asyncio
-async def test_get_tenant_context_claims_pending_invitation_in_closed_mode(
+def test_get_tenant_context_claims_pending_invitation_in_closed_mode(
     mock_user: AuthenticatedUser,
-):
+) -> None:
     mock_admin = MagicMock()
     mock_query = MagicMock()
     mock_admin.table.return_value = mock_query
@@ -145,7 +147,7 @@ async def test_get_tenant_context_claims_pending_invitation_in_closed_mode(
         patch("ai_platform_api.security.dependencies.settings") as mock_settings,
     ):
         mock_settings.allow_auto_provisioning = False
-        ctx: TenantContext = await get_tenant_context(mock_user)
+        ctx: TenantContext = get_tenant_context(mock_user)
 
     assert ctx.workspace_id == "ws-pilot-1"
     assert ctx.workspace_name == "Barberia Piloto"
@@ -156,10 +158,9 @@ async def test_get_tenant_context_claims_pending_invitation_in_closed_mode(
     )
 
 
-@pytest.mark.asyncio
-async def test_get_tenant_context_rejects_uninvited_user_when_ff_disabled(
+def test_get_tenant_context_rejects_uninvited_user_when_ff_disabled(
     mock_user: AuthenticatedUser,
-):
+) -> None:
     mock_admin = MagicMock()
     mock_query = MagicMock()
     mock_admin.table.return_value = mock_query
@@ -182,16 +183,15 @@ async def test_get_tenant_context_rejects_uninvited_user_when_ff_disabled(
     ):
         mock_settings.allow_auto_provisioning = False
         with pytest.raises(ForbiddenException) as exc_info:
-            await get_tenant_context(mock_user)
+            get_tenant_context(mock_user)
 
     assert exc_info.value.code == "workspace_not_provisioned"
     assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
 
 
-@pytest.mark.asyncio
-async def test_get_tenant_context_auto_provisioning_when_ff_enabled(
+def test_get_tenant_context_auto_provisioning_when_ff_enabled(
     mock_user: AuthenticatedUser,
-):
+) -> None:
     mock_admin = MagicMock()
     mock_query = MagicMock()
     mock_admin.table.return_value = mock_query
@@ -231,7 +231,7 @@ async def test_get_tenant_context_auto_provisioning_when_ff_enabled(
         mock_user_client = MagicMock()
         mock_user_client_factory.return_value = mock_user_client
 
-        ctx: TenantContext = await get_tenant_context(mock_user)
+        ctx: TenantContext = get_tenant_context(mock_user)
 
     assert ctx.workspace_id == "new-ws-uuid"
     assert ctx.workspace_name == "owner@barberia.mx's workspace"
@@ -239,10 +239,9 @@ async def test_get_tenant_context_auto_provisioning_when_ff_enabled(
     assert ctx.db == mock_user_client
 
 
-@pytest.mark.asyncio
-async def test_get_tenant_context_auto_provisioning_rpc_empty_raises_500(
+def test_get_tenant_context_auto_provisioning_rpc_empty_raises_500(
     mock_user: AuthenticatedUser,
-):
+) -> None:
     mock_admin = MagicMock()
     mock_query = MagicMock()
     mock_admin.table.return_value = mock_query
@@ -265,16 +264,15 @@ async def test_get_tenant_context_auto_provisioning_rpc_empty_raises_500(
     ):
         mock_settings.allow_auto_provisioning = True
         with pytest.raises(AppException) as exc_info:
-            await get_tenant_context(mock_user)
+            get_tenant_context(mock_user)
 
     assert exc_info.value.code == "auto_provisioning_failed"
     assert exc_info.value.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
 
 
-@pytest.mark.asyncio
-async def test_require_workspace_owner_or_admin_rejects_member(
+def test_require_workspace_owner_or_admin_rejects_member(
     mock_user: AuthenticatedUser,
-):
+) -> None:
     member_ctx = TenantContext(
         workspace_id="ws-1",
         workspace_name="Barberia",
@@ -283,7 +281,7 @@ async def test_require_workspace_owner_or_admin_rejects_member(
         db=MagicMock(),
     )
     with pytest.raises(ForbiddenException) as exc_info:
-        await require_workspace_owner_or_admin(member_ctx)
+        require_workspace_owner_or_admin(member_ctx)
 
     assert exc_info.value.code == "insufficient_workspace_role"
     assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN

@@ -44,13 +44,13 @@ class TenantContext:
         self.db = db
 
 
-async def get_tenant_context(
+def get_tenant_context(
     user: Annotated[AuthenticatedUser, Depends(get_current_user)],
 ) -> TenantContext:
     """Resolve workspace membership and return a tenant-scoped context.
 
-    Uses `settings.allow_auto_provisioning` to switch between closed invite-only
-    pilot resolution (default) and race-safe JIT auto-provisioning.
+    Declared as sync `def` so FastAPI runs synchronous PostgREST queries in
+    the worker threadpool without blocking the asyncio event loop.
     """
     admin = get_admin_client()
     workspace_id, workspace_name, role = resolve_tenant_membership(
@@ -68,7 +68,7 @@ async def get_tenant_context(
     )
 
 
-async def require_workspace_owner_or_admin(
+def require_workspace_owner_or_admin(
     ctx: Annotated[TenantContext, Depends(get_tenant_context)],
 ) -> TenantContext:
     """Enforce owner/admin workspace role before mutating business settings."""

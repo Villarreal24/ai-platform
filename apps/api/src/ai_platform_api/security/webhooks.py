@@ -5,36 +5,39 @@ requests target specific tenant workspaces via workspace ID in payload.
 """
 
 import hmac
+from typing import Annotated
 
-from fastapi import Header, HTTPException, status
+from fastapi import Header, status
 
 from ai_platform_api.config import settings
+from ai_platform_api.errors import AppException, UnauthorizedException
 
 
-async def verify_webhook_secret(
-    x_webhook_secret: str = Header(..., alias="X-Webhook-Secret"),
+def verify_webhook_secret(
+    x_webhook_secret: Annotated[str | None, Header(alias="X-Webhook-Secret")] = None,
 ) -> None:
-    """Validate webhook HMAC secret via constant-time comparison.
+    """Validate webhook shared secret via constant-time comparison.
 
     Prevents timing attacks when comparing shared webhook secrets.
     """
     if not settings.webhook_secret:
-        raise HTTPException(
+        raise AppException(
+            code="webhook_secret_not_configured",
+            message="Webhook secret not configured on server",
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Webhook secret not configured on server",
         )
 
     if not x_webhook_secret:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing X-Webhook-Secret header",
+        raise UnauthorizedException(
+            code="missing_webhook_secret",
+            message="Missing X-Webhook-Secret header",
         )
 
     if not hmac.compare_digest(
         x_webhook_secret.encode("utf-8"),
         settings.webhook_secret.encode("utf-8"),
     ):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid webhook secret",
+        raise UnauthorizedException(
+            code="invalid_webhook_secret",
+            message="Invalid webhook secret",
         )

@@ -28,9 +28,14 @@ class AppException(Exception):
 
 
 class UnauthorizedException(AppException):
-    def __init__(self, message: str = "Unauthorized", details: Any = None) -> None:
+    def __init__(
+        self,
+        message: str = "Unauthorized",
+        details: Any = None,
+        code: str = "unauthorized",
+    ) -> None:
         super().__init__(
-            code="unauthorized",
+            code=code,
             message=message,
             status_code=status.HTTP_401_UNAUTHORIZED,
             details=details,

@@ -29,15 +29,19 @@ app = FastAPI(
     openapi_url="/openapi.json",
 )
 
-# CORS middleware
+# CORS middleware — always use explicit origins, methods, and headers with allow_credentials=True
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.allowed_origins
-    if settings.app_env == "production"
-    else ["*"],
+    allow_origins=settings.get_cors_origins(),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "Idempotency-Key",
+        "X-Request-Id",
+        "X-Webhook-Secret",
+    ],
 )
 
 # Register uniform error envelope handlers

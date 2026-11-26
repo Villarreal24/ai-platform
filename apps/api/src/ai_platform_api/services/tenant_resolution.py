@@ -2,20 +2,21 @@
 
 from typing import Any
 
-from fastapi import HTTPException, status
+from fastapi import status
 from supabase import Client
 
-from ai_platform_api.errors import AppException, ForbiddenException
+from ai_platform_api.errors import (
+    AppException,
+    ForbiddenException,
+    PaymentRequiredException,
+)
 from ai_platform_api.security.jwt import AuthenticatedUser
 
 
 def _raise_if_inactive(is_active: bool) -> None:
     """Enforce active subscription gate (HTTP 402) for Tier 1 tenant access."""
     if not is_active:
-        raise HTTPException(
-            status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail="Workspace subscription is inactive",
-        )
+        raise PaymentRequiredException("Workspace subscription is inactive")
 
 
 def _extract_rpc_row(data: Any) -> dict[str, Any] | None:
@@ -62,7 +63,7 @@ def resolve_tenant_membership(
         )
 
     normalized_email = (user.email or "").strip().lower()
-    if normalized_email:
+    if normalized_email and user.email_verified is not False:
         claim_res = admin.rpc(
             "claim_workspace_invitation",
             {"p_user_id": user.user_id, "p_email": normalized_email},
