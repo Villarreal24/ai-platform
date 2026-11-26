@@ -79,7 +79,7 @@ DO $$ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   BEGIN
-    ALTER SEQUENCE b05_private.credential_nonce_counter RESTART WITH 1;
+    EXECUTE 'ALTER SEQUENCE b05_private.credential_nonce_counter RESTART WITH 1';
     RAISE EXCEPTION 'restart must be denied';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
