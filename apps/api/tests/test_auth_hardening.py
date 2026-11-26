@@ -284,6 +284,39 @@ async def test_webhook_endpoint_returns_401_without_header_and_enforces_uuid_and
                 )
                 assert extra_field.status_code == 422
 
+                deep_payload: dict[str, object] = {"leaf": "x"}
+                for _ in range(9):
+                    deep_payload = {"nested": deep_payload}
+                too_deep = await ac.post(
+                    "/webhooks/n8n",
+                    json={
+                        "tenant_id": "00000000-0000-0000-0000-000000000001",
+                        "event": "booking.synced",
+                        "payload": deep_payload,
+                    },
+                )
+                assert too_deep.status_code == 422
+
+                too_many_nodes = await ac.post(
+                    "/webhooks/n8n",
+                    json={
+                        "tenant_id": "00000000-0000-0000-0000-000000000001",
+                        "event": "booking.synced",
+                        "payload": {"items": list(range(1_005))},
+                    },
+                )
+                assert too_many_nodes.status_code == 422
+
+                oversized_payload = await ac.post(
+                    "/webhooks/n8n",
+                    json={
+                        "tenant_id": "00000000-0000-0000-0000-000000000001",
+                        "event": "booking.synced",
+                        "payload": {"blob": "a" * 70_000},
+                    },
+                )
+                assert oversized_payload.status_code == 422
+
                 ok_res = await ac.post(
                     "/webhooks/n8n",
                     json={

@@ -102,33 +102,67 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- 2b. Verify all 17 hardened RLS policies explicitly target authenticated (never PUBLIC)
+  -- 2b. Verify every policy on the 9 hardened tables has explicit TO authenticated and no extra
+  -- permissive policy exists alongside them
+  SELECT count(*) INTO v_count
+  FROM pg_policies
+  WHERE schemaname = 'public'
+    AND tablename = ANY(ARRAY[
+      'workspace_members',
+      'workspaces',
+      'workspace_invitations',
+      'clients',
+      'bookings',
+      'payments',
+      'ai_events',
+      'integrations',
+      'services'
+    ]);
+  IF v_count <> 19 THEN
+    RAISE EXCEPTION 'Expected exactly 19 RLS policies across hardened tables, found %', v_count;
+  END IF;
+
   IF EXISTS (
     SELECT 1
     FROM pg_policies
     WHERE schemaname = 'public'
-      AND policyname = ANY(ARRAY[
-        'workspace_members_insert',
-        'workspaces_select',
-        'workspaces_update',
-        'workspace_invitations_select',
-        'clients_select',
-        'clients_insert',
-        'clients_update',
-        'bookings_select',
-        'bookings_insert',
-        'bookings_update',
-        'payments_select',
-        'ai_events_select',
-        'ai_events_insert',
-        'integrations_select',
-        'services_select',
-        'services_insert',
-        'services_update'
+      AND tablename = ANY(ARRAY[
+        'workspace_members',
+        'workspaces',
+        'workspace_invitations',
+        'clients',
+        'bookings',
+        'payments',
+        'ai_events',
+        'integrations',
+        'services'
       ])
-      AND roles IS DISTINCT FROM ARRAY['authenticated']::name[]
+      AND (
+        roles IS DISTINCT FROM ARRAY['authenticated']::name[]
+        OR NOT (policyname = ANY(ARRAY[
+          'workspace_members_select',
+          'workspace_members_insert',
+          'workspaces_select',
+          'workspaces_update',
+          'workspace_invitations_select',
+          'clients_select',
+          'clients_insert',
+          'clients_update',
+          'bookings_select',
+          'bookings_insert',
+          'bookings_update',
+          'payments_select',
+          'payments_insert',
+          'ai_events_select',
+          'ai_events_insert',
+          'integrations_select',
+          'services_select',
+          'services_insert',
+          'services_update'
+        ]))
+      )
   ) THEN
-    RAISE EXCEPTION 'Every hardened RLS policy must explicitly target TO authenticated';
+    RAISE EXCEPTION 'Unexpected or non-authenticated RLS policy present on hardened tables';
   END IF;
 
   -- Seed users and workspaces
