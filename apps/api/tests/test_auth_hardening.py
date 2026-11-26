@@ -86,6 +86,8 @@ def test_settings_rejects_placeholder_secrets_loopback_and_unsafe_cors_in_produc
         {"supabase_url": "https://localhost."},
         {"supabase_url": "https://sub.localhost"},
         {"supabase_url": "https://127.0.0.1"},
+        {"supabase_url": "https://prod.supabase.co:bad"},
+        {"supabase_url": "https://prod.supabase.co:0"},
         {"supabase_publishable_key": "  placeholder-anon-key  "},
         {"supabase_service_role_key": "  placeholder-service-role-key  "},
         {"supabase_jwt_secret": "  super-secret-jwt-token-with-at-least-32-bytes-long  "},
@@ -98,6 +100,9 @@ def test_settings_rejects_placeholder_secrets_loopback_and_unsafe_cors_in_produc
         {"allowed_origins": ["https://*.example.com"]},
         {"allowed_origins": ["https://app.example.com/"]},
         {"allowed_origins": ["https://localhost:3000"]},
+        {"allowed_origins": ["https://app.example.com:bad"]},
+        {"allowed_origins": ["https://app.example.com:99999"]},
+        {"allowed_origins": ["https://app.example.com:0"]},
         {"allowed_origins": []},
     ):
         with pytest.raises(ValidationError):
@@ -450,5 +455,15 @@ async def test_webhook_endpoint_handles_concurrent_unique_violation_race() -> No
                 )
                 assert raced_conflict.status_code == 409
                 assert raced_conflict.json()["error"]["code"] == "idempotency_key_conflict"
+
+                # Malformed stored metadata (non-dict) must fail closed with 409 instead of AttributeError
+                winning_row["metadata"] = "corrupted-non-dict"
+                malformed_meta = await ac.post(
+                    "/webhooks/n8n",
+                    json=payload,
+                    headers={"Idempotency-Key": "wh-race-1"},
+                )
+                assert malformed_meta.status_code == 409
+                assert malformed_meta.json()["error"]["code"] == "idempotency_key_conflict"
     finally:
         app.dependency_overrides.clear()

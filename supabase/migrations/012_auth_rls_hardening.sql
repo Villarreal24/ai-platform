@@ -11,8 +11,13 @@
 
 BEGIN;
 
--- 1. Centralized SECURITY DEFINER membership helper (InitPlan-friendly, non-recursive)
-CREATE OR REPLACE FUNCTION public.is_workspace_member(
+-- 1. Centralized SECURITY DEFINER membership helper in non-exposed private schema
+--    (keeps helper off PostgREST /rpc/ while allowing PostgreSQL RLS execution)
+CREATE SCHEMA IF NOT EXISTS private;
+REVOKE ALL ON SCHEMA private FROM PUBLIC, anon;
+GRANT USAGE ON SCHEMA private TO authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION private.is_workspace_member(
   p_workspace_id UUID,
   p_roles TEXT[] DEFAULT NULL
 )
@@ -31,9 +36,9 @@ AS $$
   );
 $$;
 
-REVOKE ALL ON FUNCTION public.is_workspace_member(UUID, TEXT[])
+REVOKE ALL ON FUNCTION private.is_workspace_member(UUID, TEXT[])
   FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.is_workspace_member(UUID, TEXT[])
+GRANT EXECUTE ON FUNCTION private.is_workspace_member(UUID, TEXT[])
   TO authenticated, service_role;
 
 -- 2. Ensure ai_events.type and idempotency_key exist across minimal test shims and harden RLS policies
@@ -43,15 +48,15 @@ ALTER TABLE public.ai_events
 
 -- workspace_members: remove recursive self-reference on INSERT
 ALTER POLICY "workspace_members_insert" ON public.workspace_members
-  WITH CHECK (public.is_workspace_member(workspace_id, ARRAY['owner', 'admin']));
+  WITH CHECK (private.is_workspace_member(workspace_id, ARRAY['owner', 'admin']));
 
 -- workspaces
 ALTER POLICY "workspaces_select" ON public.workspaces
-  USING (public.is_workspace_member(id, NULL));
+  USING (private.is_workspace_member(id, NULL));
 
 ALTER POLICY "workspaces_update" ON public.workspaces
-  USING (public.is_workspace_member(id, ARRAY['owner', 'admin']))
-  WITH CHECK (public.is_workspace_member(id, ARRAY['owner', 'admin']));
+  USING (private.is_workspace_member(id, ARRAY['owner', 'admin']))
+  WITH CHECK (private.is_workspace_member(id, ARRAY['owner', 'admin']));
 
 -- workspace_invitations: wrap auth.jwt() inside (SELECT auth.jwt()) for InitPlan caching
 -- and avoid empty-string fallback via nullif()
@@ -60,53 +65,56 @@ ALTER POLICY "workspace_invitations_select" ON public.workspace_invitations
     pg_catalog.lower(pg_catalog.btrim(email)) = pg_catalog.lower(
       pg_catalog.btrim(nullif((SELECT auth.jwt()) ->> 'email', ''))
     )
-    OR public.is_workspace_member(workspace_id, ARRAY['owner', 'admin'])
+    OR private.is_workspace_member(workspace_id, ARRAY['owner', 'admin'])
   );
 
 -- clients
 ALTER POLICY "clients_select" ON public.clients
-  USING (public.is_workspace_member(workspace_id, NULL));
+  USING (private.is_workspace_member(workspace_id, NULL));
 ALTER POLICY "clients_insert" ON public.clients
-  WITH CHECK (public.is_workspace_member(workspace_id, NULL));
+  WITH CHECK (private.is_workspace_member(workspace_id, NULL));
 ALTER POLICY "clients_update" ON public.clients
-  USING (public.is_workspace_member(workspace_id, NULL))
-  WITH CHECK (public.is_workspace_member(workspace_id, NULL));
+  USING (private.is_workspace_member(workspace_id, NULL))
+  WITH CHECK (private.is_workspace_member(workspace_id, NULL));
 
 -- bookings
 ALTER POLICY "bookings_select" ON public.bookings
-  USING (public.is_workspace_member(workspace_id, NULL));
+  USING (private.is_workspace_member(workspace_id, NULL));
 ALTER POLICY "bookings_insert" ON public.bookings
-  WITH CHECK (public.is_workspace_member(workspace_id, NULL));
+  WITH CHECK (private.is_workspace_member(workspace_id, NULL));
 ALTER POLICY "bookings_update" ON public.bookings
-  USING (public.is_workspace_member(workspace_id, NULL))
-  WITH CHECK (public.is_workspace_member(workspace_id, NULL));
+  USING (private.is_workspace_member(workspace_id, NULL))
+  WITH CHECK (private.is_workspace_member(workspace_id, NULL));
 
 -- payments
 ALTER POLICY "payments_select" ON public.payments
-  USING (public.is_workspace_member(workspace_id, NULL));
+  USING (private.is_workspace_member(workspace_id, NULL));
 
 -- ai_events: block regular tenant members from forging admin.* audit records
 -- (case-insensitive and immune to leading whitespace/tabs/newlines)
 ALTER POLICY "ai_events_select" ON public.ai_events
-  USING (public.is_workspace_member(workspace_id, NULL));
+  USING (private.is_workspace_member(workspace_id, NULL));
 ALTER POLICY "ai_events_insert" ON public.ai_events
   WITH CHECK (
-    public.is_workspace_member(workspace_id, NULL)
+    private.is_workspace_member(workspace_id, NULL)
     AND coalesce(type, '') OPERATOR(pg_catalog.!~*) '^[[:space:]]*admin\.'
   );
 
 -- integrations
 ALTER POLICY "integrations_select" ON public.integrations
-  USING (public.is_workspace_member(workspace_id, NULL));
+  USING (private.is_workspace_member(workspace_id, NULL));
 
 -- services
 ALTER POLICY "services_select" ON public.services
-  USING (public.is_workspace_member(workspace_id, NULL));
+  USING (private.is_workspace_member(workspace_id, NULL));
 ALTER POLICY "services_insert" ON public.services
-  WITH CHECK (public.is_workspace_member(workspace_id, ARRAY['owner', 'admin']));
+  WITH CHECK (private.is_workspace_member(workspace_id, ARRAY['owner', 'admin']));
 ALTER POLICY "services_update" ON public.services
-  USING (public.is_workspace_member(workspace_id, ARRAY['owner', 'admin']))
-  WITH CHECK (public.is_workspace_member(workspace_id, ARRAY['owner', 'admin']));
+  USING (private.is_workspace_member(workspace_id, ARRAY['owner', 'admin']))
+  WITH CHECK (private.is_workspace_member(workspace_id, ARRAY['owner', 'admin']));
+
+-- Remove any legacy public helper so membership probing stays off PostgREST /rpc/
+DROP FUNCTION IF EXISTS public.is_workspace_member(UUID, TEXT[]);
 
 -- 3. Harden guard_workspaces_admin_columns(): SET search_path = '' & replace deprecated auth.role()
 CREATE OR REPLACE FUNCTION public.guard_workspaces_admin_columns()

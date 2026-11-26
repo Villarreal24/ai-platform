@@ -9,7 +9,7 @@
 --      and ensure_auto_provisioned_workspace under SET search_path = ''.
 --   5. Non-recursive workspace_members_insert + workspace_invitations_select
 --      (with nullif empty-email negative control).
---   6. Cross-tenant RLS isolation via public.is_workspace_member().
+--   6. Cross-tenant RLS isolation via private.is_workspace_member().
 --   7. ai_events_insert blocks admin.* forgery across case & leading whitespace.
 --   8. guard_workspaces_admin_columns() blocks Tier 1 protected mutations.
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -57,9 +57,17 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- 2. Verify SET search_path = '' on all 6 hardened functions
+  -- 2. Verify SET search_path = '' on all 6 hardened functions and non-exposed private helper
+  IF to_regprocedure('public.is_workspace_member(uuid,text[])') IS NOT NULL THEN
+    RAISE EXCEPTION 'public.is_workspace_member must not exist in exposed public schema';
+  END IF;
+
+  IF has_schema_privilege('anon', 'private', 'USAGE') THEN
+    RAISE EXCEPTION 'anon must not have USAGE privilege on private schema';
+  END IF;
+
   FOREACH v_fn IN ARRAY ARRAY[
-    'public.is_workspace_member(uuid,text[])',
+    'private.is_workspace_member(uuid,text[])',
     'public.guard_workspaces_admin_columns()',
     'public.get_auth_user_id_by_email(text)',
     'public.claim_workspace_invitation(uuid,text)',

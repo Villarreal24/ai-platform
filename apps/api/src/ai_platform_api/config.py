@@ -29,10 +29,16 @@ def _validate_production_origin(raw_origin: str) -> str:
     if not origin or origin == "*" or origin.lower() == "null" or "*" in origin:
         raise ValueError(f"Invalid production CORS origin: {raw_origin!r}")
 
-    parsed = urlparse(origin)
+    try:
+        parsed = urlparse(origin)
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"Invalid production CORS origin: {raw_origin!r}") from exc
+
     if (
         parsed.scheme != "https"
         or not parsed.hostname
+        or (port is not None and port < 1)
         or _is_local_or_unspecified_host(parsed.hostname)
         or parsed.username is not None
         or parsed.password is not None
@@ -76,10 +82,16 @@ class Settings(BaseSettings):
         if self.app_env != "production":
             return self
 
-        parsed_url = urlparse(self.supabase_url.strip())
+        try:
+            parsed_url = urlparse(self.supabase_url.strip())
+            supabase_port = parsed_url.port
+        except ValueError as exc:
+            raise ValueError("SUPABASE_URL must be a non-loopback https URL in production") from exc
+
         if (
             parsed_url.scheme != "https"
             or not parsed_url.hostname
+            or (supabase_port is not None and supabase_port < 1)
             or _is_local_or_unspecified_host(parsed_url.hostname)
         ):
             raise ValueError("SUPABASE_URL must be a non-loopback https URL in production")

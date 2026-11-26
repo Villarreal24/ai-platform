@@ -52,8 +52,12 @@ def _lookup_idempotent_replay(
     if not existing_res.data:
         return False
 
-    existing_meta = existing_res.data[0].get("metadata") or {}
-    if existing_meta.get("idempotency_request_hash") != request_hash:
+    row = existing_res.data[0]
+    existing_meta = row.get("metadata") if isinstance(row, dict) else None
+    if (
+        not isinstance(existing_meta, dict)
+        or existing_meta.get("idempotency_request_hash") != request_hash
+    ):
         raise ConflictException(
             code="idempotency_key_conflict",
             message="Idempotency-Key was already used with a different webhook payload",
