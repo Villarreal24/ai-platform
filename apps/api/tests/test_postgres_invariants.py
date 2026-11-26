@@ -164,7 +164,6 @@ def _run_with_docker_postgres(sql_scripts: list[tuple[str, str]]) -> str:
             "POSTGRES_PASSWORD=postgres",
             "-e",
             "POSTGRES_DB=postgres",
-            "--pull=never",
             "postgres:17-alpine",
         ],
         check=True,
@@ -289,8 +288,15 @@ def test_migrations_and_b02_invariants_pass_on_real_postgres():
     test_db_url = os.environ.get("TEST_DATABASE_URL")
     psql_bin = shutil.which("psql")
     if test_db_url and psql_bin:
+        # Database disposal does not remove cluster-wide roles created by later migrations.
+        b02_scripts = [
+            (label, sql) for label, sql in sql_scripts
+            if label == "00_supabase_shim.sql" or label[:3] in {
+                "001", "002", "003", "004", "005", "006"
+            }
+        ]
         combined_output = _run_with_disposable_database(
-            psql_bin, test_db_url, sql_scripts
+            psql_bin, test_db_url, b02_scripts
         )
     else:
         docker_bin = shutil.which("docker")
