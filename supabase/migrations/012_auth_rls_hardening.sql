@@ -93,11 +93,11 @@ ALTER POLICY "workspaces_update" ON public.workspaces
   USING (private.is_workspace_member(id, ARRAY['owner', 'admin']))
   WITH CHECK (private.is_workspace_member(id, ARRAY['owner', 'admin']));
 
--- workspace_invitations: require server-authoritative confirmed auth.users email (never trust
--- unconfirmed JWT email claims alone) or workspace owner/admin membership
+-- workspace_invitations: require server-authoritative confirmed auth.users email and pending
+-- status (never trust unconfirmed JWT claims or expose revoked/accepted rows) or owner/admin
 ALTER POLICY "workspace_invitations_select" ON public.workspace_invitations
   USING (
-    private.is_confirmed_user_email(email)
+    (status = 'pending' AND private.is_confirmed_user_email(email))
     OR private.is_workspace_member(workspace_id, ARRAY['owner', 'admin'])
   );
 

@@ -24,16 +24,18 @@ def _is_local_or_unspecified_host(hostname: str) -> bool:
     return ip.is_loopback or ip.is_unspecified
 
 
-def _validate_production_origin(raw_origin: str) -> str:
+def _validate_production_origin(
+    raw_origin: str, *, field_name: str = "ALLOWED_ORIGINS"
+) -> str:
     origin = raw_origin.strip()
     if not origin or origin == "*" or origin.lower() == "null" or "*" in origin:
-        raise ValueError(f"Invalid production CORS origin: {raw_origin!r}")
+        raise ValueError(f"Invalid production {field_name} origin: {raw_origin!r}")
 
     try:
         parsed = urlparse(origin)
         port = parsed.port
     except ValueError as exc:
-        raise ValueError(f"Invalid production CORS origin: {raw_origin!r}") from exc
+        raise ValueError(f"Invalid production {field_name} origin: {raw_origin!r}") from exc
 
     if (
         parsed.scheme != "https"
@@ -48,7 +50,8 @@ def _validate_production_origin(raw_origin: str) -> str:
         or parsed.fragment
     ):
         raise ValueError(
-            "ALLOWED_ORIGINS entries in production must be exact non-loopback https origins without paths"
+            f"{field_name} in production must be exact non-loopback https origins "
+            "without userinfo, path, query, or fragment"
         )
     return origin
 
@@ -82,19 +85,9 @@ class Settings(BaseSettings):
         if self.app_env != "production":
             return self
 
-        try:
-            parsed_url = urlparse(self.supabase_url.strip())
-            supabase_port = parsed_url.port
-        except ValueError as exc:
-            raise ValueError("SUPABASE_URL must be a non-loopback https URL in production") from exc
-
-        if (
-            parsed_url.scheme != "https"
-            or not parsed_url.hostname
-            or (supabase_port is not None and supabase_port < 1)
-            or _is_local_or_unspecified_host(parsed_url.hostname)
-        ):
-            raise ValueError("SUPABASE_URL must be a non-loopback https URL in production")
+        self.supabase_url = _validate_production_origin(
+            self.supabase_url, field_name="SUPABASE_URL"
+        )
 
         publishable_key = self.supabase_publishable_key.strip()
         if not publishable_key or publishable_key == _PLACEHOLDER_PUBLISHABLE_KEY:

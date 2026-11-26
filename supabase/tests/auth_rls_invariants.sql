@@ -128,7 +128,8 @@ BEGIN
   INSERT INTO public.workspace_invitations (workspace_id, email, role, status) VALUES
     (v_ws_inv, 'unconfirmed@test.mx', 'owner', 'pending'),
     (v_ws_inv, 'invited@test.mx', 'owner', 'pending'),
-    (v_ws_b, 'new-user@test.mx', 'member', 'pending');
+    (v_ws_b, 'new-user@test.mx', 'member', 'pending'),
+    (v_ws_inv, 'new-user@test.mx', 'member', 'revoked');
 
   INSERT INTO public.clients (workspace_id, name) VALUES
     (v_ws_a, 'Client A'),
@@ -211,7 +212,7 @@ BEGIN
   );
   SELECT count(*) INTO v_count FROM public.workspace_invitations;
   IF v_count <> 1 THEN
-    RAISE EXCEPTION 'Expected confirmed user (matching auth.users.email) to see 1 invitation, saw %', v_count;
+    RAISE EXCEPTION 'Expected confirmed user to see only 1 pending invitation (never revoked), saw %', v_count;
   END IF;
 
   -- 7. Act as Member A: normal ai_events insert allowed, all admin.* variants blocked
