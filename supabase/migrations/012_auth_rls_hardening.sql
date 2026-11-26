@@ -81,68 +81,102 @@ ALTER TABLE public.ai_events
   ADD COLUMN IF NOT EXISTS type TEXT,
   ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
 
--- workspace_members: remove recursive self-reference on INSERT
-ALTER POLICY "workspace_members_insert" ON public.workspace_members
+-- workspace_members: remove recursive self-reference on INSERT and pin TO authenticated
+DROP POLICY IF EXISTS "workspace_members_insert" ON public.workspace_members;
+CREATE POLICY "workspace_members_insert" ON public.workspace_members
+  FOR INSERT TO authenticated
   WITH CHECK (private.is_workspace_member(workspace_id, ARRAY['owner', 'admin']));
 
 -- workspaces
-ALTER POLICY "workspaces_select" ON public.workspaces
+DROP POLICY IF EXISTS "workspaces_select" ON public.workspaces;
+CREATE POLICY "workspaces_select" ON public.workspaces
+  FOR SELECT TO authenticated
   USING (private.is_workspace_member(id, NULL));
 
-ALTER POLICY "workspaces_update" ON public.workspaces
+DROP POLICY IF EXISTS "workspaces_update" ON public.workspaces;
+CREATE POLICY "workspaces_update" ON public.workspaces
+  FOR UPDATE TO authenticated
   USING (private.is_workspace_member(id, ARRAY['owner', 'admin']))
   WITH CHECK (private.is_workspace_member(id, ARRAY['owner', 'admin']));
 
 -- workspace_invitations: require server-authoritative confirmed auth.users email and pending
 -- status (never trust unconfirmed JWT claims or expose revoked/accepted rows) or owner/admin
-ALTER POLICY "workspace_invitations_select" ON public.workspace_invitations
+DROP POLICY IF EXISTS "workspace_invitations_select" ON public.workspace_invitations;
+CREATE POLICY "workspace_invitations_select" ON public.workspace_invitations
+  FOR SELECT TO authenticated
   USING (
     (status = 'pending' AND private.is_confirmed_user_email(email))
     OR private.is_workspace_member(workspace_id, ARRAY['owner', 'admin'])
   );
 
 -- clients
-ALTER POLICY "clients_select" ON public.clients
+DROP POLICY IF EXISTS "clients_select" ON public.clients;
+CREATE POLICY "clients_select" ON public.clients
+  FOR SELECT TO authenticated
   USING (private.is_workspace_member(workspace_id, NULL));
-ALTER POLICY "clients_insert" ON public.clients
+DROP POLICY IF EXISTS "clients_insert" ON public.clients;
+CREATE POLICY "clients_insert" ON public.clients
+  FOR INSERT TO authenticated
   WITH CHECK (private.is_workspace_member(workspace_id, NULL));
-ALTER POLICY "clients_update" ON public.clients
+DROP POLICY IF EXISTS "clients_update" ON public.clients;
+CREATE POLICY "clients_update" ON public.clients
+  FOR UPDATE TO authenticated
   USING (private.is_workspace_member(workspace_id, NULL))
   WITH CHECK (private.is_workspace_member(workspace_id, NULL));
 
 -- bookings
-ALTER POLICY "bookings_select" ON public.bookings
+DROP POLICY IF EXISTS "bookings_select" ON public.bookings;
+CREATE POLICY "bookings_select" ON public.bookings
+  FOR SELECT TO authenticated
   USING (private.is_workspace_member(workspace_id, NULL));
-ALTER POLICY "bookings_insert" ON public.bookings
+DROP POLICY IF EXISTS "bookings_insert" ON public.bookings;
+CREATE POLICY "bookings_insert" ON public.bookings
+  FOR INSERT TO authenticated
   WITH CHECK (private.is_workspace_member(workspace_id, NULL));
-ALTER POLICY "bookings_update" ON public.bookings
+DROP POLICY IF EXISTS "bookings_update" ON public.bookings;
+CREATE POLICY "bookings_update" ON public.bookings
+  FOR UPDATE TO authenticated
   USING (private.is_workspace_member(workspace_id, NULL))
   WITH CHECK (private.is_workspace_member(workspace_id, NULL));
 
 -- payments
-ALTER POLICY "payments_select" ON public.payments
+DROP POLICY IF EXISTS "payments_select" ON public.payments;
+CREATE POLICY "payments_select" ON public.payments
+  FOR SELECT TO authenticated
   USING (private.is_workspace_member(workspace_id, NULL));
 
 -- ai_events: block regular tenant members from forging admin.* audit records
 -- (case-insensitive and immune to leading whitespace/tabs/newlines)
-ALTER POLICY "ai_events_select" ON public.ai_events
+DROP POLICY IF EXISTS "ai_events_select" ON public.ai_events;
+CREATE POLICY "ai_events_select" ON public.ai_events
+  FOR SELECT TO authenticated
   USING (private.is_workspace_member(workspace_id, NULL));
-ALTER POLICY "ai_events_insert" ON public.ai_events
+DROP POLICY IF EXISTS "ai_events_insert" ON public.ai_events;
+CREATE POLICY "ai_events_insert" ON public.ai_events
+  FOR INSERT TO authenticated
   WITH CHECK (
     private.is_workspace_member(workspace_id, NULL)
     AND coalesce(type, '') OPERATOR(pg_catalog.!~*) '^[[:space:]]*admin\.'
   );
 
 -- integrations
-ALTER POLICY "integrations_select" ON public.integrations
+DROP POLICY IF EXISTS "integrations_select" ON public.integrations;
+CREATE POLICY "integrations_select" ON public.integrations
+  FOR SELECT TO authenticated
   USING (private.is_workspace_member(workspace_id, NULL));
 
 -- services
-ALTER POLICY "services_select" ON public.services
+DROP POLICY IF EXISTS "services_select" ON public.services;
+CREATE POLICY "services_select" ON public.services
+  FOR SELECT TO authenticated
   USING (private.is_workspace_member(workspace_id, NULL));
-ALTER POLICY "services_insert" ON public.services
+DROP POLICY IF EXISTS "services_insert" ON public.services;
+CREATE POLICY "services_insert" ON public.services
+  FOR INSERT TO authenticated
   WITH CHECK (private.is_workspace_member(workspace_id, ARRAY['owner', 'admin']));
-ALTER POLICY "services_update" ON public.services
+DROP POLICY IF EXISTS "services_update" ON public.services;
+CREATE POLICY "services_update" ON public.services
+  FOR UPDATE TO authenticated
   USING (private.is_workspace_member(workspace_id, ARRAY['owner', 'admin']))
   WITH CHECK (private.is_workspace_member(workspace_id, ARRAY['owner', 'admin']));
 

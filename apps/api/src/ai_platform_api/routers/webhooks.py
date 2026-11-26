@@ -96,9 +96,11 @@ def receive_n8n_event(
         str | None,
         Header(
             alias="Idempotency-Key",
-            min_length=1,
-            max_length=128,
-            description="Optional tenant-scoped idempotency key to prevent duplicate event ingestion on retries",
+            max_length=256,
+            description=(
+                "Optional tenant-scoped idempotency key to prevent duplicate event ingestion "
+                "on retries (1 to 128 characters after trimming)"
+            ),
         ),
     ] = None,
 ) -> ApiResponse[WebhookAcceptedResponse]:
@@ -108,11 +110,11 @@ def receive_n8n_event(
     cleaned_key: str | None = None
     if idempotency_key is not None:
         cleaned_key = idempotency_key.strip()
-        if not cleaned_key:
+        if not cleaned_key or len(cleaned_key) > 128:
             raise AppException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 code="invalid_idempotency_key",
-                message="Idempotency-Key header must not be empty or whitespace-only",
+                message="Idempotency-Key header must be 1 to 128 non-whitespace characters",
             )
     request_hash = _compute_webhook_hash(payload) if cleaned_key else None
 

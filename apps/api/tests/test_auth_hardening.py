@@ -384,6 +384,15 @@ async def test_webhook_endpoint_supports_idempotency_replay_and_conflict() -> No
                 assert conflict.status_code == 409
                 assert conflict.json()["error"]["code"] == "idempotency_key_conflict"
                 assert len(stored_rows) == 1
+
+                # Padded key whose normalized length is <= 128 is stored trimmed and accepted cleanly
+                padded_valid = await ac.post(
+                    "/webhooks/n8n",
+                    json=payload,
+                    headers={"Idempotency-Key": f"  {'y' * 128}  "},
+                )
+                assert padded_valid.status_code == 202
+                assert stored_rows[-1]["idempotency_key"] == "y" * 128
     finally:
         app.dependency_overrides.clear()
 
@@ -470,13 +479,14 @@ async def test_webhook_endpoint_handles_concurrent_unique_violation_race() -> No
                 assert malformed_meta.status_code == 409
                 assert malformed_meta.json()["error"]["code"] == "idempotency_key_conflict"
 
-                # Whitespace-only Idempotency-Key must be rejected (422), never silently treated as unkeyed
-                blank_key = await ac.post(
-                    "/webhooks/n8n",
-                    json=payload,
-                    headers={"Idempotency-Key": "   "},
-                )
-                assert blank_key.status_code == 422
-                assert blank_key.json()["error"]["code"] == "invalid_idempotency_key"
+                # Whitespace-only or overlong normalized Idempotency-Key must be rejected (422)
+                for bad_key in ("", "   ", "x" * 129, f"  {'x' * 129}  "):
+                    bad_key_res = await ac.post(
+                        "/webhooks/n8n",
+                        json=payload,
+                        headers={"Idempotency-Key": bad_key},
+                    )
+                    assert bad_key_res.status_code == 422
+                    assert bad_key_res.json()["error"]["code"] == "invalid_idempotency_key"
     finally:
         app.dependency_overrides.clear()

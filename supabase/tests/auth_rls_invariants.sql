@@ -102,6 +102,35 @@ BEGIN
     END IF;
   END LOOP;
 
+  -- 2b. Verify all 17 hardened RLS policies explicitly target authenticated (never PUBLIC)
+  IF EXISTS (
+    SELECT 1
+    FROM pg_policies
+    WHERE schemaname = 'public'
+      AND policyname = ANY(ARRAY[
+        'workspace_members_insert',
+        'workspaces_select',
+        'workspaces_update',
+        'workspace_invitations_select',
+        'clients_select',
+        'clients_insert',
+        'clients_update',
+        'bookings_select',
+        'bookings_insert',
+        'bookings_update',
+        'payments_select',
+        'ai_events_select',
+        'ai_events_insert',
+        'integrations_select',
+        'services_select',
+        'services_insert',
+        'services_update'
+      ])
+      AND roles IS DISTINCT FROM ARRAY['authenticated']::name[]
+  ) THEN
+    RAISE EXCEPTION 'Every hardened RLS policy must explicitly target TO authenticated';
+  END IF;
+
   -- Seed users and workspaces
   INSERT INTO auth.users (id, email, email_confirmed_at) VALUES
     (v_owner_a, 'owner-a@test.mx', now()),
@@ -176,6 +205,49 @@ BEGIN
   SELECT count(*) INTO v_count FROM public.clients;
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'Expected Owner A to see exactly 1 client, saw %', v_count;
+  END IF;
+
+  -- Explicit cross-tenant negative controls: Owner A cannot read, insert, or update Tenant B
+  SELECT count(*) INTO v_count FROM public.clients WHERE workspace_id = v_ws_b;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Cross-tenant leak: Owner A saw % Workspace B clients', v_count;
+  END IF;
+
+  v_denied := false;
+  BEGIN
+    INSERT INTO public.clients (workspace_id, name) VALUES (v_ws_b, 'Cross Tenant Hijack');
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'Cross-tenant write allowed: Owner A inserted client into Workspace B';
+  END IF;
+
+  UPDATE public.clients SET name = 'Hijacked B' WHERE workspace_id = v_ws_b;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Cross-tenant update modified % Workspace B rows', v_count;
+  END IF;
+
+  v_denied := false;
+  BEGIN
+    INSERT INTO public.workspace_members (workspace_id, user_id, role)
+    VALUES (v_ws_b, v_new_user, 'owner');
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'Cross-tenant membership escalation allowed into Workspace B';
+  END IF;
+
+  v_denied := false;
+  BEGIN
+    INSERT INTO public.ai_events (workspace_id, type) VALUES (v_ws_b, 'chat.message');
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'Cross-tenant ai_events insert allowed into Workspace B';
   END IF;
 
   -- Non-recursive workspace_members_insert succeeds for Owner A on Workspace A
