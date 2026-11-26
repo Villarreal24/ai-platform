@@ -41,6 +41,41 @@ REVOKE ALL ON FUNCTION private.is_workspace_member(UUID, TEXT[])
 GRANT EXECUTE ON FUNCTION private.is_workspace_member(UUID, TEXT[])
   TO authenticated, service_role;
 
+CREATE OR REPLACE FUNCTION private.is_confirmed_user_email(
+  p_email TEXT
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_confirmed BOOLEAN;
+BEGIN
+  IF nullif(pg_catalog.btrim(p_email), '') IS NULL THEN
+    RETURN FALSE;
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM auth.users u
+    WHERE u.id = (SELECT auth.uid())
+      AND u.email_confirmed_at IS NOT NULL
+      AND pg_catalog.lower(pg_catalog.btrim(u.email))
+        = pg_catalog.lower(pg_catalog.btrim(p_email))
+  )
+  INTO v_confirmed;
+
+  RETURN coalesce(v_confirmed, FALSE);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.is_confirmed_user_email(TEXT)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.is_confirmed_user_email(TEXT)
+  TO authenticated, service_role;
+
 -- 2. Ensure ai_events.type and idempotency_key exist across minimal test shims and harden RLS policies
 ALTER TABLE public.ai_events
   ADD COLUMN IF NOT EXISTS type TEXT,
@@ -58,13 +93,11 @@ ALTER POLICY "workspaces_update" ON public.workspaces
   USING (private.is_workspace_member(id, ARRAY['owner', 'admin']))
   WITH CHECK (private.is_workspace_member(id, ARRAY['owner', 'admin']));
 
--- workspace_invitations: wrap auth.jwt() inside (SELECT auth.jwt()) for InitPlan caching
--- and avoid empty-string fallback via nullif()
+-- workspace_invitations: require server-authoritative confirmed auth.users email (never trust
+-- unconfirmed JWT email claims alone) or workspace owner/admin membership
 ALTER POLICY "workspace_invitations_select" ON public.workspace_invitations
   USING (
-    pg_catalog.lower(pg_catalog.btrim(email)) = pg_catalog.lower(
-      pg_catalog.btrim(nullif((SELECT auth.jwt()) ->> 'email', ''))
-    )
+    private.is_confirmed_user_email(email)
     OR private.is_workspace_member(workspace_id, ARRAY['owner', 'admin'])
   );
 

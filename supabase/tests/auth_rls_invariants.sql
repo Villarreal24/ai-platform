@@ -68,6 +68,7 @@ BEGIN
 
   FOREACH v_fn IN ARRAY ARRAY[
     'private.is_workspace_member(uuid,text[])',
+    'private.is_confirmed_user_email(text)',
     'public.guard_workspaces_admin_columns()',
     'public.get_auth_user_id_by_email(text)',
     'public.claim_workspace_invitation(uuid,text)',
@@ -126,7 +127,8 @@ BEGIN
 
   INSERT INTO public.workspace_invitations (workspace_id, email, role, status) VALUES
     (v_ws_inv, 'unconfirmed@test.mx', 'owner', 'pending'),
-    (v_ws_inv, 'invited@test.mx', 'owner', 'pending');
+    (v_ws_inv, 'invited@test.mx', 'owner', 'pending'),
+    (v_ws_b, 'new-user@test.mx', 'member', 'pending');
 
   INSERT INTO public.clients (workspace_id, name) VALUES
     (v_ws_a, 'Client A'),
@@ -190,25 +192,26 @@ BEGIN
     RAISE EXCEPTION 'Owner A must not modify protected workspaces.plan column';
   END IF;
 
-  -- workspace_invitations_select: invited user sees own pending invitation; blank JWT email sees 0
+  -- workspace_invitations_select: unconfirmed user sees 0 even when email matches;
+  -- confirmed invitee sees own pending invitation (verified against auth.users)
   PERFORM set_config(
     'request.jwt.claims',
     json_build_object('sub', v_unconfirmed::text, 'email', 'unconfirmed@test.mx', 'role', 'authenticated')::text,
     true
   );
   SELECT count(*) INTO v_count FROM public.workspace_invitations;
-  IF v_count <> 1 THEN
-    RAISE EXCEPTION 'Expected invited user to see 1 invitation, saw %', v_count;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Unconfirmed user must not read pending workspace invitations, saw %', v_count;
   END IF;
 
   PERFORM set_config(
     'request.jwt.claims',
-    json_build_object('sub', v_new_user::text, 'email', '', 'role', 'authenticated')::text,
+    json_build_object('sub', v_new_user::text, 'email', 'spoofed@test.mx', 'role', 'authenticated')::text,
     true
   );
   SELECT count(*) INTO v_count FROM public.workspace_invitations;
-  IF v_count <> 0 THEN
-    RAISE EXCEPTION 'Expected blank JWT email to see 0 invitations, saw %', v_count;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'Expected confirmed user (matching auth.users.email) to see 1 invitation, saw %', v_count;
   END IF;
 
   -- 7. Act as Member A: normal ai_events insert allowed, all admin.* variants blocked
