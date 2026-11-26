@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { supabasePublishableKey, supabaseUrl } from "@/utils/supabase/config";
 
@@ -8,7 +9,9 @@ type CookieToSet = {
   options?: Record<string, unknown>;
 };
 
-export async function createClient() {
+const READ_ONLY_COOKIES_ERROR = "Cookies can only be modified";
+
+export async function createClient(): Promise<SupabaseClient> {
   const cookieStore = await cookies();
 
   return createServerClient(supabaseUrl, supabasePublishableKey, {
@@ -19,10 +22,21 @@ export async function createClient() {
       setAll(cookiesToSet: CookieToSet[]) {
         try {
           cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options as Parameters<typeof cookieStore.set>[2]);
+            cookieStore.set(
+              name,
+              value,
+              options as Parameters<typeof cookieStore.set>[2],
+            );
           });
-        } catch {
-          // setAll can be invoked from contexts where cookies are read-only.
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          // Server Components cannot mutate cookies; session refresh is handled by src/proxy.ts.
+          if (!message.includes(READ_ONLY_COOKIES_ERROR)) {
+            console.warn(
+              "[supabase-server] Failed to write session cookies:",
+              message,
+            );
+          }
         }
       },
     },

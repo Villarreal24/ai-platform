@@ -14,6 +14,14 @@ async function getAccessToken(): Promise<string | null> {
   try {
     const supabase = await createClient();
     const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
+    if (error || !user) {
+      return null;
+    }
+
+    const {
       data: { session },
     } = await supabase.auth.getSession();
     return session?.access_token ?? null;
@@ -36,13 +44,21 @@ export async function apiFetch<T>(
     };
   }
 
+  const callerHeaders = new Headers(options?.headers);
+  const sanitizedHeaders: Record<string, string> = {};
+  callerHeaders.forEach((value, key) => {
+    if (key.toLowerCase() !== "authorization") {
+      sanitizedHeaders[key] = value;
+    }
+  });
+
   const url = `${API_URL}${path}`;
   const res = await fetch(url, {
     ...options,
     headers: {
       "Content-Type": "application/json",
+      ...sanitizedHeaders,
       Authorization: `Bearer ${token}`,
-      ...options?.headers,
     },
     cache: "no-store",
   });

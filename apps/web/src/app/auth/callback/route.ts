@@ -1,27 +1,79 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
+import { resolvePublicOrigin, sanitizeNextPath } from "@/utils/supabase/url";
 
-export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
+const DEFAULT_POST_AUTH_PATH = "/dashboard";
+
+function buildLoginErrorUrl(
+  publicOrigin: string,
+  errorCode: string,
+  safeNext: string,
+): string {
+  const loginUrl = new URL("/login", `${publicOrigin}/`);
+  loginUrl.searchParams.set("error", errorCode);
+  if (safeNext !== DEFAULT_POST_AUTH_PATH) {
+    loginUrl.searchParams.set("next", safeNext);
+  }
+  return loginUrl.toString();
+}
+
+export async function GET(request: Request): Promise<NextResponse> {
+  const { searchParams } = new URL(request.url);
+
+  let publicOrigin: string;
+  try {
+    publicOrigin = resolvePublicOrigin(request);
+  } catch (err) {
+    console.warn(
+      "[auth-callback] Failed to resolve canonical public origin:",
+      err instanceof Error ? err.message : "unknown_error",
+    );
+    return NextResponse.json(
+      {
+        ok: false,
+        error: {
+          code: "AUTH_ORIGIN_MISCONFIGURED",
+          message: "Server public URL is not configured.",
+        },
+      },
+      { status: 500 },
+    );
+  }
+
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/dashboard";
+  const providerError = searchParams.get("error");
+  const next = sanitizeNextPath(
+    searchParams.get("next"),
+    DEFAULT_POST_AUTH_PATH,
+  );
+
+  if (providerError) {
+    console.warn("[auth-callback] OAuth provider returned error:", providerError);
+    return NextResponse.redirect(
+      buildLoginErrorUrl(publicOrigin, "oauth_provider_error", next),
+    );
+  }
 
   if (code) {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) {
-      const forwardedHost = request.headers.get("x-forwarded-host");
-      const isLocalEnv = process.env.NODE_ENV === "development";
-      if (isLocalEnv) {
-        return NextResponse.redirect(`${origin}${next}`);
-      } else if (forwardedHost) {
-        return NextResponse.redirect(`https://${forwardedHost}${next}`);
-      } else {
-        return NextResponse.redirect(`${origin}${next}`);
+    try {
+      const supabase = await createClient();
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      if (!error) {
+        return NextResponse.redirect(`${publicOrigin}${next}`);
       }
+      console.warn(
+        "[auth-callback] Failed to exchange OAuth code:",
+        error.message,
+      );
+    } catch (err) {
+      console.warn(
+        "[auth-callback] Unexpected error during OAuth code exchange:",
+        err instanceof Error ? err.message : "unknown_error",
+      );
     }
   }
 
-  // Return the user to an error page with instructions
-  return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);
+  return NextResponse.redirect(
+    buildLoginErrorUrl(publicOrigin, "auth_callback_failed", next),
+  );
 }

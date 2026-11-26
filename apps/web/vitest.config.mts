@@ -24,7 +24,6 @@ export default defineConfig({
         'src/theme/**',
         'src/app/**',
         'src/components/providers/**',
-        'src/utils/**',
         'src/shared/data/**',
         '**/*.d.ts',
         '**/*.config.*',

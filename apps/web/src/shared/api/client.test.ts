@@ -6,18 +6,53 @@ vi.mock("@/utils/supabase/server", () => ({
   createClient: vi.fn(),
 }));
 
+function mockVerifiedSupabase(token: string | null): void {
+  vi.mocked(createClient).mockResolvedValueOnce({
+    auth: {
+      getUser: vi.fn().mockResolvedValueOnce({
+        data: { user: token ? { id: "user-1" } : null },
+        error: null,
+      }),
+      getSession: vi.fn().mockResolvedValueOnce({
+        data: { session: token ? { access_token: token } : null },
+      }),
+    },
+  } as unknown as Awaited<ReturnType<typeof createClient>>);
+}
+
 describe("apiFetch client", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it("returns UNAUTHENTICATED error when session is null", async () => {
+  it("returns UNAUTHENTICATED error when user is not verified even if session cookie has a token", async () => {
     vi.mocked(createClient).mockResolvedValueOnce({
       auth: {
-        getSession: vi.fn().mockResolvedValueOnce({ data: { session: null } }),
+        getUser: vi.fn().mockResolvedValueOnce({
+          data: { user: null },
+          error: new Error("JWT expired"),
+        }),
+        getSession: vi.fn().mockResolvedValueOnce({
+          data: { session: { access_token: "stale-forged-token" } },
+        }),
       },
     } as unknown as Awaited<ReturnType<typeof createClient>>);
+
+    const mockFetch = vi.fn();
+    vi.stubGlobal("fetch", mockFetch);
+
+    const res = await apiFetch("/test");
+    expect(res.ok).toBe(false);
+    expect(res.error).toEqual({
+      code: "UNAUTHENTICATED",
+      message: "No active session",
+    });
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("returns UNAUTHENTICATED error when session is null", async () => {
+    mockVerifiedSupabase(null);
 
     const res = await apiFetch("/test");
     expect(res.ok).toBe(false);
@@ -42,13 +77,7 @@ describe("apiFetch client", () => {
   });
 
   it("attaches Authorization header and returns parsed JSON on 200 OK", async () => {
-    vi.mocked(createClient).mockResolvedValueOnce({
-      auth: {
-        getSession: vi.fn().mockResolvedValueOnce({
-          data: { session: { access_token: "mock-jwt-token" } },
-        }),
-      },
-    } as unknown as Awaited<ReturnType<typeof createClient>>);
+    mockVerifiedSupabase("mock-jwt-token");
 
     const mockFetch = vi.fn().mockResolvedValueOnce({
       ok: true,
@@ -59,7 +88,12 @@ describe("apiFetch client", () => {
     });
     vi.stubGlobal("fetch", mockFetch);
 
-    const res = await apiFetch<{ id: string; name: string }>("/entities/123");
+    const res = await apiFetch<{ id: string; name: string }>("/entities/123", {
+      headers: {
+        Authorization: "Bearer spoofed-caller-token",
+        "X-Request-Id": "req-1",
+      },
+    });
 
     expect(res.ok).toBe(true);
     expect(res.data).toEqual({ id: "123", name: "Test Entity" });
@@ -68,6 +102,7 @@ describe("apiFetch client", () => {
       expect.objectContaining({
         headers: {
           "Content-Type": "application/json",
+          "x-request-id": "req-1",
           Authorization: "Bearer mock-jwt-token",
         },
         cache: "no-store",
@@ -76,13 +111,7 @@ describe("apiFetch client", () => {
   });
 
   it("extracts structured error envelope when HTTP response is not ok", async () => {
-    vi.mocked(createClient).mockResolvedValueOnce({
-      auth: {
-        getSession: vi.fn().mockResolvedValueOnce({
-          data: { session: { access_token: "mock-jwt-token" } },
-        }),
-      },
-    } as unknown as Awaited<ReturnType<typeof createClient>>);
+    mockVerifiedSupabase("mock-jwt-token");
 
     const mockFetch = vi.fn().mockResolvedValueOnce({
       ok: false,
@@ -104,13 +133,7 @@ describe("apiFetch client", () => {
   });
 
   it("normalizes HTTP status code when response is not ok and json fails", async () => {
-    vi.mocked(createClient).mockResolvedValueOnce({
-      auth: {
-        getSession: vi.fn().mockResolvedValueOnce({
-          data: { session: { access_token: "mock-jwt-token" } },
-        }),
-      },
-    } as unknown as Awaited<ReturnType<typeof createClient>>);
+    mockVerifiedSupabase("mock-jwt-token");
 
     const mockFetch = vi.fn().mockResolvedValueOnce({
       ok: false,
