@@ -7,11 +7,14 @@ import time
 import traceback
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
+from typing import cast
+from unittest.mock import Mock
 from uuid import uuid4
 
 import psycopg
 import pytest
 from psycopg.conninfo import make_conninfo
+from psycopg.pq import TransactionStatus
 
 from ai_platform_api.clients import b05_credentials as module
 from ai_platform_api.clients.b05_credentials import CredentialRepository, RepositoryError
@@ -352,3 +355,35 @@ def test_connection_timeout_is_bounded_and_redacted(operation: str, monkeypatch:
         invoke()
     assert_safe_error(caught, dsn)
     assert attempts == [(dsn, 5)]
+
+
+@pytest.mark.parametrize("invalid_dsn", [pytest.param("", id="empty"), pytest.param(None, id="non-string")])
+def test_invalid_dsn_is_rejected_without_connecting(invalid_dsn: object, monkeypatch: pytest.MonkeyPatch) -> None:
+    connect = Mock()
+    monkeypatch.setattr(module.psycopg, "connect", connect)
+    with pytest.raises(RepositoryError, match=f"^{ERROR}$"):
+        CredentialRepository(cast("str", invalid_dsn), KeyRing({1: OLD}, active_version=1))
+    connect.assert_not_called()
+
+
+@pytest.mark.parametrize(("closed", "autocommit", "status"), [
+    pytest.param(True, False, TransactionStatus.IDLE, id="closed"),
+    pytest.param(False, True, TransactionStatus.IDLE, id="autocommit"),
+    pytest.param(False, False, TransactionStatus.INTRANS, id="non-idle"),
+])
+def test_unsuitable_connection_is_rejected_before_any_sql(
+    closed: bool, autocommit: bool, status: TransactionStatus, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dsn = make_conninfo(host="synthetic.invalid", password=PASSWORD)
+    context = CredentialContext(uuid4(), uuid4(), Provider.GOOGLE_CALENDAR)
+    repository = CredentialRepository(dsn, KeyRing({1: OLD}, active_version=1))
+    connection = Mock(spec=psycopg.Connection, closed=closed, autocommit=autocommit)
+    connection.info.transaction_status = status
+    monkeypatch.setattr(module.psycopg, "connect", Mock(return_value=connection))
+
+    with pytest.raises(RepositoryError) as caught:
+        repository.write(context, SECRET, expected_generation=1)
+    assert_safe_error(caught, dsn)
+    connection.execute.assert_not_called()
+    connection.commit.assert_not_called()
+    connection.close.assert_called_once_with()
