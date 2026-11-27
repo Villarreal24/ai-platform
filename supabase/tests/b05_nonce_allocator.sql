@@ -31,6 +31,13 @@ BEGIN
       END IF;
     END LOOP;
   END LOOP;
+  IF EXISTS (
+    SELECT 1 FROM pg_class c
+    WHERE c.oid = 'b05_private.credential_nonce_counter'::regclass
+      AND (c.relowner = 'b05_backend'::regrole OR pg_has_role('b05_backend', c.relowner, 'MEMBER'))
+  ) THEN
+    RAISE EXCEPTION 'backend must not own or belong to sequence owner';
+  END IF;
   IF NOT has_sequence_privilege('b05_backend', 'b05_private.credential_nonce_counter', 'USAGE') OR
      has_sequence_privilege('b05_backend', 'b05_private.credential_nonce_counter', 'SELECT') OR
      has_sequence_privilege('b05_backend', 'b05_private.credential_nonce_counter', 'UPDATE') THEN
@@ -68,6 +75,13 @@ BEGIN;
 SET LOCAL ROLE b05_backend;
 SELECT nextval('b05_private.credential_nonce_counter'::regclass) AS after_rollback \gset
 DO $$ BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_class c
+    WHERE c.oid = 'b05_private.credential_nonce_counter'::regclass
+      AND (c.relowner = current_user::regrole OR pg_has_role(current_user, c.relowner, 'MEMBER'))
+  ) THEN
+    RAISE EXCEPTION 'effective backend role must not own or belong to sequence owner';
+  END IF;
   BEGIN
     PERFORM last_value FROM b05_private.credential_nonce_counter;
     RAISE EXCEPTION 'sequence SELECT must be denied';
