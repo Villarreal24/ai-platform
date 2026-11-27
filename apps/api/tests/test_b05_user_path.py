@@ -78,3 +78,45 @@ async def test_integrations_user_path_two_tenants() -> None:
                 assert "secret" not in response.text
                 assert "credential" not in response.text
     assert requests == [("ws-a", tokens["user-a"]), ("ws-b", tokens["user-b"])]
+
+
+@pytest.mark.asyncio
+async def test_integrations_user_path_denies_authenticated_non_member() -> None:
+    key = "synthetic-signing-key-for-test-only-12345"
+    user_id = "user-without-workspace"
+    token = jwt.encode({"sub": user_id, "aud": "authenticated", "email": "visitor@example.test"}, key,
+                       algorithm="HS256")
+    requests: list[tuple[str, str]] = []
+
+    def postgrest(request: httpx.Request, **_kwargs: object) -> httpx.Response:
+        path = request.url.path
+        requests.append((request.method, path))
+        if path.endswith("/workspace_members"):
+            assert request.url.params["user_id"] == f"eq.{user_id}"
+        else:
+            assert path.endswith("/rpc/claim_workspace_invitation"), path
+        return httpx.Response(200, json=[], request=request)
+
+    with (
+        patch.object(settings, "supabase_jwt_secret", key),
+        patch.object(settings, "supabase_url", "http://synthetic.invalid"),
+        patch.object(settings, "supabase_publishable_key", "synthetic-anon"),
+        patch.object(settings, "supabase_service_role_key", "synthetic-admin"),
+        patch.object(settings, "allow_auto_provisioning", False),
+        patch("httpx.Client.send", side_effect=postgrest),
+    ):
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.get("/integrations/", headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 403
+    assert response.json() == {
+        "ok": False,
+        "data": None,
+        "error": {
+            "code": "workspace_not_provisioned",
+            "message": "Access requires a workspace invitation for your email address",
+            "details": None,
+        },
+        "meta": None,
+    }
+    assert requests == [("GET", "/rest/v1/workspace_members"), ("POST", "/rest/v1/rpc/claim_workspace_invitation")]

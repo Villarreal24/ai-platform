@@ -1,6 +1,7 @@
-"""Synthetic repository proofs on an isolated, locally cached PostgreSQL 17."""
+"""Synthetic repository proofs on an isolated PostgreSQL 17 container."""
 
 import os
+import shutil
 import subprocess
 import time
 import traceback
@@ -24,16 +25,63 @@ ERROR = "Credential operation failed"
 CONNECT = psycopg.connect
 
 
-@pytest.fixture(scope="module")
-def server() -> Iterator[tuple[str, str]]:
-    assert "TEST_DATABASE_URL" not in os.environ
-    subprocess.run(["docker", "image", "inspect", "postgres:17-alpine"], check=True, capture_output=True)
+def _launch_postgres() -> str:
+    if shutil.which("docker") is None:
+        pytest.skip("Docker CLI is required for the isolated B05 repository proof")
+    if subprocess.run(["docker", "info"], capture_output=True, check=False).returncode != 0:
+        pytest.skip("Docker daemon is unavailable for the isolated B05 repository proof")
+    # Let Docker provision the image if it is not already cached.
     result = subprocess.run(
         ["docker", "run", "-d", "--rm", "-e", f"POSTGRES_PASSWORD={PASSWORD}",
          "-p", "127.0.0.1::5432", "postgres:17-alpine"],
         check=True, capture_output=True, text=True,
     )
-    container = result.stdout.strip()
+    return result.stdout.strip()
+
+
+def test_repository_postgres_can_provision_an_uncached_image(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[list[str]] = []
+
+    def docker(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(command)
+        if command[1:3] == ["image", "inspect"]:
+            raise subprocess.CalledProcessError(1, command, stderr="No such image")
+        if command[1] == "info":
+            return subprocess.CompletedProcess(command, 0, "", "")
+        assert command[1] == "run"
+        assert command[-1] == "postgres:17-alpine"
+        assert "127.0.0.1::5432" in command
+        assert not any(argument.startswith("--pull") for argument in command)
+        return subprocess.CompletedProcess(command, 0, "synthetic-container-id\n", "")
+
+    monkeypatch.setattr(shutil, "which", lambda _command: "docker")
+    monkeypatch.setattr(subprocess, "run", docker)
+    assert _launch_postgres() == "synthetic-container-id"
+    assert [command[1] for command in calls] == ["info", "run"]
+
+
+@pytest.mark.parametrize(("docker_cli", "message"), [
+    (None, "Docker CLI is required"),
+    ("docker", "Docker daemon is unavailable"),
+])
+def test_repository_postgres_reports_unavailable_docker(
+    monkeypatch: pytest.MonkeyPatch, docker_cli: str | None, message: str
+) -> None:
+    def docker(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        assert docker_cli is not None
+        assert command == ["docker", "info"]
+        return subprocess.CompletedProcess(command, 1, "", "Docker daemon not running")
+
+    monkeypatch.setattr(shutil, "which", lambda _command: docker_cli)
+    monkeypatch.setattr(subprocess, "run", docker)
+    with pytest.raises(pytest.skip.Exception, match=message):
+        _launch_postgres()
+
+
+@pytest.fixture(scope="module")
+def server() -> Iterator[tuple[str, str]]:
+    assert "TEST_DATABASE_URL" not in os.environ
+    container = _launch_postgres()
     try:
         port = subprocess.run(["docker", "port", container, "5432/tcp"], check=True,
                               capture_output=True, text=True).stdout.strip().rsplit(":", 1)[1]
