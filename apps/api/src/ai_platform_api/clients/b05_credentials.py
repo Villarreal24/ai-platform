@@ -17,6 +17,8 @@ from ai_platform_api.security.b05_credentials import (
     open_credential,
 )
 
+_CONNECT_TIMEOUT_SECONDS = 5
+
 
 class RepositoryError(Exception):
     """A static, secret-free credential repository failure."""
@@ -50,7 +52,7 @@ class CredentialRepository:
     def write(self, context: CredentialContext, plaintext: bytes, *, expected_generation: int) -> None:
         """Rotate an existing connected identity without returning its envelope."""
         try:
-            with closing(psycopg.connect(self._dsn)) as conn:
+            with closing(psycopg.connect(self._dsn, connect_timeout=_CONNECT_TIMEOUT_SECONDS)) as conn:
                 self._check_connection(conn)
                 counter = conn.execute("SELECT nextval('b05_private.credential_nonce_counter')").fetchone()[0]
                 conn.commit()
@@ -94,7 +96,7 @@ class CredentialRepository:
     def read(self, context: CredentialContext) -> bytes:
         """Return authenticated bytes only for an existing connected identity."""
         try:
-            with closing(psycopg.connect(self._dsn)) as conn:
+            with closing(psycopg.connect(self._dsn, connect_timeout=_CONNECT_TIMEOUT_SECONDS)) as conn:
                 self._check_connection(conn)
                 self._scope(conn, context)
                 row = conn.execute(

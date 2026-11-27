@@ -330,11 +330,25 @@ def test_restore_old_read_only_and_distinct_new_key(case: Case) -> None:
         old.read(case.first)
 
 
-def test_driver_error_is_static(case: Case, monkeypatch: pytest.MonkeyPatch) -> None:
-    def fail(*args: object, **kwargs: object) -> psycopg.Connection:
-        raise psycopg.OperationalError(f"{case.dsn} {SECRET.decode()} {OLD!r}")
+@pytest.mark.parametrize("operation", ["read", "write"])
+def test_connection_timeout_is_bounded_and_redacted(operation: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    dsn = make_conninfo(host="synthetic.invalid", password=PASSWORD, connect_timeout=0)
+    context = CredentialContext(uuid4(), uuid4(), Provider.GOOGLE_CALENDAR)
+    repository = CredentialRepository(dsn, KeyRing({1: OLD}, active_version=1))
+    attempts: list[tuple[str, object]] = []
+
+    def fail(conninfo: str, **kwargs: object) -> psycopg.Connection:
+        attempts.append((conninfo, kwargs.get("connect_timeout")))
+        raise psycopg.errors.ConnectionTimeout(f"{dsn} {SECRET.decode()} {OLD!r}")
+
+    def invoke() -> None:
+        if operation == "read":
+            repository.read(context)
+        else:
+            repository.write(context, SECRET, expected_generation=1)
 
     monkeypatch.setattr(module.psycopg, "connect", fail)
     with pytest.raises(RepositoryError) as caught:
-        case.repo().read(case.first)
-    assert_safe_error(caught, case.dsn)
+        invoke()
+    assert_safe_error(caught, dsn)
+    assert attempts == [(dsn, 5)]
