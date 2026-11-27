@@ -24,6 +24,11 @@ function sendJson(
   res.end(JSON.stringify(body));
 }
 
+function resolveAuthCookieName(supabaseUrl: string): string {
+  const projectRef = new URL(supabaseUrl).hostname.split(".")[0];
+  return `sb-${projectRef}-auth-token`;
+}
+
 function buildMockSessionCookie(user: {
   id: string;
   aud: string;
@@ -87,7 +92,20 @@ test.describe("Platform Auth & Navigation Smoke Suite", () => {
     page,
   }) => {
     const mockPort = process.env.SMOKE_AUTH_MOCK_PORT;
-    test.skip(!mockPort, "Requires an isolated local API and auth mock");
+    const configuredSupabaseUrl =
+      process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://mock.supabase.co";
+    const isLocalMockUrl =
+      Boolean(mockPort) &&
+      (configuredSupabaseUrl === `http://localhost:${mockPort}` ||
+        configuredSupabaseUrl === `http://127.0.0.1:${mockPort}`);
+    test.skip(
+      !isLocalMockUrl,
+      "Requires an isolated local API and auth mock (SMOKE_AUTH_MOCK_PORT + matching NEXT_PUBLIC_SUPABASE_URL)",
+    );
+    const authCookieName = resolveAuthCookieName(configuredSupabaseUrl);
+    const baseHostname = new URL(
+      process.env.PLAYWRIGHT_TEST_BASE_URL ?? "http://localhost:3000",
+    ).hostname;
 
     const user = {
       id: "u-smoke-1",
@@ -129,15 +147,20 @@ test.describe("Platform Auth & Navigation Smoke Suite", () => {
         sendJson(res, 200, { ok: true, data: [] });
         return;
       }
-      sendJson(res, 404, {
-        ok: false,
-        error: { code: "not_found", message: "Not found" },
-      });
+      sendJson(
+        res,
+        404,
+        {
+          ok: false,
+          error: { code: "not_found", message: "Not found" },
+        },
+        origin,
+      );
     });
 
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
-      server.listen(Number(mockPort), "127.0.0.1", () => resolve());
+      server.listen(Number(mockPort), () => resolve());
     });
 
     try {
@@ -155,9 +178,9 @@ test.describe("Platform Auth & Navigation Smoke Suite", () => {
       // 3. Authenticated session loads /dashboard and displays user name in TopBar
       await context.addCookies([
         {
-          name: "sb-localhost-auth-token",
+          name: authCookieName,
           value: buildMockSessionCookie(user),
-          domain: "localhost",
+          domain: baseHostname,
           path: "/",
         },
       ]);

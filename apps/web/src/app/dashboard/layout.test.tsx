@@ -42,9 +42,7 @@ describe("DashboardLayout", () => {
   });
 
   it("declares dynamic = 'force-dynamic' explicitly for the dashboard segment", () => {
-    expect(
-      (DashboardLayoutModule as { dynamic?: string }).dynamic,
-    ).toBe("force-dynamic");
+    expect(DashboardLayoutModule.dynamic).toBe("force-dynamic");
   });
 
   it("propagates DYNAMIC_SERVER_USAGE from createClient without swallowing it", async () => {
