@@ -5,42 +5,23 @@ retain prior versions for decryption only. Never share a write key across alloca
 """
 
 from contextlib import closing
-from dataclasses import dataclass
 from typing import Literal
 
 import psycopg
 from psycopg.pq import TransactionStatus
 
+from ai_platform_api.clients.b05_identity import ProviderIdentity
 from ai_platform_api.clients.b05_rotation_receipts import record_rotation, replayed_rotation
 from ai_platform_api.security.b05_credentials import (
     CredentialContext,
     CredentialEnvelope,
     KeyRing,
-    Provider,
     _seal,
     open_credential,
 )
 
 _CONNECT_TIMEOUT_SECONDS = 5
 _UnavailableStatus = Literal["reauth_required", "error", "disconnected"]
-
-
-@dataclass(frozen=True)
-class ProviderIdentity:
-    external_account_id: str
-    phone_number_id: str | None = None
-    calendar_id: str | None = None
-
-    def validate(self, provider: Provider) -> None:
-        if provider == Provider.WHATSAPP_CLOUD and self.calendar_id is None:
-            resource = self.phone_number_id
-        elif provider == Provider.GOOGLE_CALENDAR and self.phone_number_id is None:
-            resource = self.calendar_id
-        else:
-            raise RepositoryError("Credential operation rejected")
-        for value in (self.external_account_id, resource):
-            if not isinstance(value, str) or not value or value.strip() != value or not value.isprintable():
-                raise RepositoryError("Credential operation rejected")
 
 
 class RepositoryError(Exception):
