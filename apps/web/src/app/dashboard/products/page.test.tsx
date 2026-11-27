@@ -65,4 +65,32 @@ describe("product catalog page", () => {
       view.unmount();
     }
   });
+
+  it("rethrows Next.js dynamic rendering signals from apiFetch without logging", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const dynamicError = Object.assign(
+      new Error("Dynamic server usage"),
+      { digest: "DYNAMIC_SERVER_USAGE" },
+    );
+    vi.mocked(apiFetch).mockRejectedValueOnce(dynamicError);
+
+    await expect(ProductsPage()).rejects.toBe(dynamicError);
+    expect(warnSpy).not.toHaveBeenCalled();
+    warnSpy.mockRestore();
+  });
+
+  it("logs a warning and surfaces Catalog unavailable on genuine apiFetch errors", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const runtimeError = new Error("Upstream connection reset");
+    vi.mocked(apiFetch).mockRejectedValueOnce(runtimeError);
+
+    render(await ProductsPage());
+    expect(screen.getByTestId("count")).toHaveTextContent("0");
+    expect(screen.getByText("Catalog unavailable")).toBeInTheDocument();
+    expect(warnSpy).toHaveBeenCalledWith(
+      "[products] Catalog request failed",
+      runtimeError,
+    );
+    warnSpy.mockRestore();
+  });
 });

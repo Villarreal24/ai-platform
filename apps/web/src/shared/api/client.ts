@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 
 const API_URL = process.env.API_URL ?? "http://localhost:8000";
@@ -26,6 +27,7 @@ async function getAccessToken(): Promise<string | null> {
     } = await supabase.auth.getSession();
     return session?.access_token ?? null;
   } catch (err) {
+    unstable_rethrow(err);
     console.warn("[api-client] Failed to get session token:", err);
     return null;
   }

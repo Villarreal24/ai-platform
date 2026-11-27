@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { ProductCatalogClient } from "@/components/products/product-catalog-client";
 import { apiFetch } from "@/shared/api/client";
 import { getWorkspaceSettings } from "@/shared/services/data-service";
@@ -8,6 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function ProductsPage(): Promise<React.ReactElement> {
   const [catalog, settings] = await Promise.all([
     apiFetch<unknown>("/products/").catch((error: unknown) => {
+      unstable_rethrow(error);
       console.warn("[products] Catalog request failed", error);
       return { ok: false, data: undefined, error: { code: "upstream_unavailable", message: "Catalog unavailable" } };
     }),
