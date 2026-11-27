@@ -1,6 +1,6 @@
 """Versioned AEAD for synthetic or server-held integration credentials.
 
-Each write requires a unique counter reservation committed before calling seal.
+Each write requires a unique counter reservation committed before encryption.
 Never reuse a reservation, even if the subsequent write fails. After restoring a
 backup, use a fresh independent write key; retained keys are for reading only.
 """
@@ -85,7 +85,7 @@ def _aad(context: CredentialContext, version: int) -> bytes:
     )
 
 
-def seal(ring: KeyRing, context: CredentialContext, plaintext: bytes, *, counter: int) -> CredentialEnvelope:
+def _seal(ring: KeyRing, context: CredentialContext, plaintext: bytes, *, counter: int) -> CredentialEnvelope:
     """Encrypt once using a unique counter whose reservation is already committed."""
     if type(counter) is not int or not 0 < counter <= _MAX_COUNTER or type(plaintext) is not bytes:
         raise ValueError("Invalid credential input")

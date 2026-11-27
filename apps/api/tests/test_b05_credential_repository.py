@@ -1,0 +1,292 @@
+"""Synthetic repository proofs on an isolated, locally cached PostgreSQL 17."""
+
+import os
+import subprocess
+import time
+import traceback
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
+from uuid import uuid4
+
+import psycopg
+import pytest
+from psycopg.conninfo import make_conninfo
+
+from ai_platform_api.clients import b05_credentials as module
+from ai_platform_api.clients.b05_credentials import CredentialRepository, RepositoryError
+from ai_platform_api.security.b05_credentials import CredentialContext, KeyRing, Provider
+from test_postgres_invariants import MIGRATIONS_DIR, SUPABASE_COMPAT_SHIM
+
+OLD, NEW = bytes(range(32)), bytes(range(32, 64))
+PASSWORD = "synthetic-b05-password"
+SECRET = b"synthetic-b05-plaintext"
+ERROR = "Credential operation failed"
+CONNECT = psycopg.connect
+
+
+@pytest.fixture(scope="module")
+def server() -> Iterator[tuple[str, str]]:
+    assert "TEST_DATABASE_URL" not in os.environ
+    subprocess.run(["docker", "image", "inspect", "postgres:17-alpine"], check=True, capture_output=True)
+    result = subprocess.run(
+        ["docker", "run", "-d", "--rm", "-e", f"POSTGRES_PASSWORD={PASSWORD}",
+         "-p", "127.0.0.1::5432", "postgres:17-alpine"],
+        check=True, capture_output=True, text=True,
+    )
+    container = result.stdout.strip()
+    try:
+        port = subprocess.run(["docker", "port", container, "5432/tcp"], check=True,
+                              capture_output=True, text=True).stdout.strip().rsplit(":", 1)[1]
+        admin = make_conninfo(host="127.0.0.1", port=port, dbname="postgres", user="postgres", password=PASSWORD)
+        backend = make_conninfo(admin, user="b05_test")
+        for _ in range(60):
+            try:
+                initial = CONNECT(admin, autocommit=True, connect_timeout=1)
+                break
+            except psycopg.OperationalError:
+                time.sleep(0.5)
+        else:
+            pytest.fail("isolated PostgreSQL TCP listener unavailable")
+        with initial as conn:
+            conn.execute(SUPABASE_COMPAT_SHIM)
+            for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
+                if path.name[:3] <= "013":
+                    conn.execute(path.read_text(encoding="utf-8"))
+            conn.execute("CREATE ROLE b05_test LOGIN PASSWORD 'synthetic-b05-password' IN ROLE b05_backend")
+            conn.execute("CREATE ROLE b05_other LOGIN PASSWORD 'synthetic-b05-password'")
+            conn.execute("CREATE ROLE b05_noinherit LOGIN NOINHERIT PASSWORD 'synthetic-b05-password' "
+                         "IN ROLE b05_backend")
+            conn.execute("CREATE ROLE b05_bypass LOGIN BYPASSRLS PASSWORD 'synthetic-b05-password' IN ROLE b05_backend")
+            conn.execute("CREATE ROLE b05_owner NOLOGIN")
+        yield admin, backend
+    finally:
+        subprocess.run(["docker", "stop", container], check=True, capture_output=True)
+
+
+@dataclass(frozen=True)
+class Case:
+    admin: str
+    dsn: str
+    first: CredentialContext
+    second: CredentialContext
+
+    def repo(self, ring: KeyRing | None = None) -> CredentialRepository:
+        return CredentialRepository(self.dsn, ring or KeyRing({1: OLD}, active_version=1))
+
+    def state(self) -> tuple[object, object, object]:
+        with CONNECT(self.admin) as conn:
+            generations = conn.execute(
+                "SELECT integration_id, generation, status FROM b05_private.connections "
+                "WHERE workspace_id IN (%s,%s) ORDER BY integration_id",
+                (self.first.workspace_id, self.second.workspace_id),
+            ).fetchall()
+            envelopes = conn.execute(
+                "SELECT integration_id,key_version,nonce,ciphertext FROM b05_private.connection_credentials "
+                "WHERE workspace_id IN (%s,%s) ORDER BY integration_id",
+                (self.first.workspace_id, self.second.workspace_id),
+            ).fetchall()
+            audits = conn.execute(
+                "SELECT integration_id,event_type,connection_generation FROM b05_private.connection_audit "
+                "WHERE workspace_id IN (%s,%s) ORDER BY integration_id,connection_generation",
+                (self.first.workspace_id, self.second.workspace_id),
+            ).fetchall()
+        return generations, envelopes, audits
+
+
+@pytest.fixture
+def case(server: tuple[str, str]) -> Case:
+    first = CredentialContext(uuid4(), uuid4(), Provider.WHATSAPP_CLOUD)
+    second = CredentialContext(uuid4(), uuid4(), Provider.GOOGLE_CALENDAR)
+    with CONNECT(server[0], autocommit=True) as conn:
+        for context in (first, second):
+            conn.execute("INSERT INTO public.workspaces(id,name) VALUES (%s,'synthetic')", (context.workspace_id,))
+            conn.execute("INSERT INTO public.integrations(id,workspace_id,type) VALUES (%s,%s,%s)",
+                         (context.integration_id, context.workspace_id, context.provider.value))
+            conn.execute("INSERT INTO b05_private.connections(workspace_id,integration_id,provider,"
+                         "external_account_id,status) VALUES (%s,%s,%s,'synthetic','connected')",
+                         (context.workspace_id, context.integration_id, context.provider.value))
+    return Case(*server, first, second)
+
+
+def assert_safe_error(caught: pytest.ExceptionInfo[RepositoryError], dsn: str) -> None:
+    assert str(caught.value) == ERROR
+    rendered = "".join(traceback.format_exception(caught.value))
+    assert PASSWORD not in rendered
+    assert dsn not in rendered
+    assert SECRET.decode() not in rendered
+    assert repr(OLD) not in rendered
+
+
+def test_distinct_fresh_owned_connections_and_order(case: Case, monkeypatch: pytest.MonkeyPatch) -> None:
+    events = []
+    handles = []
+    original_seal = module._seal
+
+    class TrackingConnection(psycopg.Connection):
+        def commit(self) -> None:
+            super().commit()
+            events.append("commit")
+
+    def connect(*args: object, **kwargs: object) -> psycopg.Connection:
+        conn = TrackingConnection.connect(*args, **kwargs)
+        handles.append(conn)
+        return conn
+
+    def seal(*args: object, **kwargs: object) -> object:
+        events.append("seal")
+        return original_seal(*args, **kwargs)
+
+    monkeypatch.setattr(module.psycopg, "connect", connect)
+    monkeypatch.setattr(module, "_seal", seal)
+    repo = case.repo()
+    repo.write(case.first, SECRET, expected_generation=1)
+    assert repo.read(case.first) == SECRET
+    assert events == ["commit", "seal", "commit"]
+    assert len(handles) == 2
+    assert handles[0] is not handles[1]
+    assert all(conn.closed for conn in handles)
+    assert case.state()[2] == [(case.first.integration_id, "connected", 2)]
+    repo.write(case.first, b"rotated", expected_generation=2)
+    assert case.state()[2] == [(case.first.integration_id, "connected", 2),
+                                (case.first.integration_id, "credential_rotated", 3)]
+
+
+def test_commit_failure_does_not_seal(case: Case, monkeypatch: pytest.MonkeyPatch) -> None:
+    events = []
+
+    class FailedCommit(psycopg.Connection):
+        def commit(self) -> None:
+            raise psycopg.OperationalError(f"{PASSWORD} {SECRET.decode()}")
+
+    def connect(*args: object, **kwargs: object) -> psycopg.Connection:
+        return FailedCommit.connect(*args, **kwargs)
+
+    def seal(*args: object, **kwargs: object) -> None:
+        events.append("seal")
+
+    monkeypatch.setattr(module.psycopg, "connect", connect)
+    monkeypatch.setattr(module, "_seal", seal)
+    before = case.state()
+    with pytest.raises(RepositoryError) as caught:
+        case.repo().write(case.first, SECRET, expected_generation=1)
+    assert_safe_error(caught, case.dsn)
+    assert events == []
+    assert case.state() == before
+
+
+@pytest.mark.parametrize("role", ["postgres", "b05_other", "b05_noinherit", "b05_bypass"])
+def test_unexpected_or_privileged_login_rejected(case: Case, role: str) -> None:
+    before = case.state()
+    dsn = make_conninfo(case.admin, user=role)
+    with pytest.raises(RepositoryError) as caught:
+        CredentialRepository(dsn, KeyRing({1: OLD}, active_version=1)).write(case.first, SECRET, expected_generation=1)
+    assert_safe_error(caught, dsn)
+    assert case.state() == before
+
+
+def test_changed_session_role_and_allocator_owner_rejected(case: Case) -> None:
+    before = case.state()
+    changed = make_conninfo(case.dsn, options="-c role=b05_backend")
+    with pytest.raises(RepositoryError) as caught:
+        CredentialRepository(changed, KeyRing({1: OLD}, active_version=1)).write(
+            case.first, SECRET, expected_generation=1
+        )
+    assert_safe_error(caught, changed)
+    with CONNECT(case.admin, autocommit=True) as conn:
+        conn.execute("ALTER SEQUENCE b05_private.credential_nonce_counter OWNER TO b05_owner")
+        conn.execute("GRANT b05_owner TO b05_test")
+    try:
+        with pytest.raises(RepositoryError) as caught:
+            case.repo().write(case.first, SECRET, expected_generation=1)
+        assert_safe_error(caught, case.dsn)
+        assert case.state() == before
+    finally:
+        with CONNECT(case.admin, autocommit=True) as conn:
+            conn.execute("REVOKE b05_owner FROM b05_test")
+            conn.execute("ALTER SEQUENCE b05_private.credential_nonce_counter OWNER TO postgres")
+
+
+def test_rejected_writes_leave_all_logical_state_unchanged(case: Case) -> None:
+    repo = case.repo()
+    repo.write(case.first, SECRET, expected_generation=1)
+    repo.write(case.second, b"other", expected_generation=1)
+    wrong_tenant = replace(case.first, workspace_id=case.second.workspace_id)
+    wrong_provider = replace(case.first, provider=Provider.GOOGLE_CALENDAR)
+    for context, generation in [(wrong_tenant, 2), (wrong_provider, 2), (case.first, 1)]:
+        before = case.state()
+        with pytest.raises(RepositoryError) as caught:
+            repo.write(context, SECRET, expected_generation=generation)
+        assert_safe_error(caught, case.dsn)
+        assert case.state() == before
+    for context in (wrong_tenant, wrong_provider):
+        before = case.state()
+        with pytest.raises(RepositoryError) as caught:
+            repo.read(context)
+        assert_safe_error(caught, case.dsn)
+        assert case.state() == before
+    with CONNECT(case.admin, autocommit=True) as conn:
+        conn.execute("UPDATE b05_private.connections SET status='disconnected' WHERE integration_id=%s",
+                     (case.first.integration_id,))
+    before = case.state()
+    for operation in (lambda: repo.read(case.first), lambda: repo.write(case.first, SECRET, expected_generation=2)):
+        with pytest.raises(RepositoryError) as caught:
+            operation()
+        assert_safe_error(caught, case.dsn)
+        assert case.state() == before
+    assert repo.read(case.second) == b"other"
+
+
+def test_late_audit_failure_rolls_back_and_burns_counter(case: Case) -> None:
+    repo = case.repo()
+    repo.write(case.first, SECRET, expected_generation=1)
+    before = case.state()
+    with CONNECT(case.admin, autocommit=True) as conn:
+        conn.execute("CREATE OR REPLACE FUNCTION b05_private.fail_audit() RETURNS trigger LANGUAGE plpgsql "
+                     "AS $$ BEGIN RAISE EXCEPTION 'synthetic'; END $$")
+        conn.execute("CREATE TRIGGER fail_audit BEFORE INSERT ON b05_private.connection_audit "
+                     "FOR EACH ROW EXECUTE FUNCTION b05_private.fail_audit()")
+    try:
+        with pytest.raises(RepositoryError) as caught:
+            repo.write(case.first, b"never committed", expected_generation=2)
+        assert_safe_error(caught, case.dsn)
+        assert case.state() == before
+        with CONNECT(case.admin) as conn:
+            burned = conn.execute("SELECT last_value FROM b05_private.credential_nonce_counter").fetchone()[0]
+    finally:
+        with CONNECT(case.admin, autocommit=True) as conn:
+            conn.execute("DROP TRIGGER fail_audit ON b05_private.connection_audit")
+    repo.write(case.first, b"retry", expected_generation=2)
+    assert int.from_bytes(case.state()[1][0][2], "big") > burned
+    assert repo.read(case.first) == b"retry"
+
+
+def test_restore_old_read_only_and_distinct_new_key(case: Case) -> None:
+    repo = case.repo()
+    repo.write(case.first, SECRET, expected_generation=1)
+    repo.write(case.second, b"old-second", expected_generation=1)
+    old = case.repo(KeyRing({1: OLD}, active_version=None))
+    assert old.read(case.first) == SECRET
+    before = case.state()
+    with pytest.raises(RepositoryError) as caught:
+        old.write(case.first, SECRET, expected_generation=2)
+    assert_safe_error(caught, case.dsn)
+    assert case.state() == before
+    with CONNECT(case.admin, autocommit=True) as conn:
+        conn.execute("ALTER SEQUENCE b05_private.credential_nonce_counter RESTART WITH 1")
+    rotated = case.repo(KeyRing({1: OLD, 2: NEW}, active_version=2))
+    assert rotated.read(case.first) == SECRET
+    rotated.write(case.first, b"new-key", expected_generation=2)
+    assert rotated.read(case.first) == b"new-key"
+    assert rotated.read(case.second) == b"old-second"
+    with pytest.raises(RepositoryError):
+        old.read(case.first)
+
+
+def test_driver_error_is_static(case: Case, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(*args: object, **kwargs: object) -> psycopg.Connection:
+        raise psycopg.OperationalError(f"{case.dsn} {SECRET.decode()} {OLD!r}")
+
+    monkeypatch.setattr(module.psycopg, "connect", fail)
+    with pytest.raises(RepositoryError) as caught:
+        case.repo().read(case.first)
+    assert_safe_error(caught, case.dsn)

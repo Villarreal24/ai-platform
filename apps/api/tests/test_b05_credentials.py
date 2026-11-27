@@ -9,7 +9,9 @@ from ai_platform_api.security.b05_credentials import (
     KeyRing,
     Provider,
     open_credential,
-    seal,
+)
+from ai_platform_api.security.b05_credentials import (
+    _seal as seal,
 )
 
 KEY_OLD = bytes(range(32))
