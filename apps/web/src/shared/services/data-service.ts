@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { apiFetch } from "@/shared/api/client";
 import type {
   Booking,
@@ -16,28 +17,33 @@ import {
   mapApiAIEventToAIEvent,
   mapApiServiceToService,
   mapApiWorkspaceToSettings,
-  type BookingDto,
-  type ClientDto,
-  type PaymentDto,
-  type AIEventDto,
   type ServiceDto,
   type WorkspaceDto,
 } from "./mappers";
 
+async function fetchMappedList<TDto, TModel>(
+  path: string,
+  resourceLabel: string,
+  mapRow: (dto: TDto) => TModel,
+): Promise<TModel[]> {
+  try {
+    const res = await apiFetch<TDto[]>(path);
+    if (!res.ok || !res.data) {
+      console.warn(`[data-service] Failed to fetch ${resourceLabel}:`, res.error);
+      return [];
+    }
+    return res.data.map(mapRow);
+  } catch (err) {
+    unstable_rethrow(err);
+    console.warn(`[data-service] Unexpected error fetching ${resourceLabel}:`, err);
+    return [];
+  }
+}
+
 // ── Clients ──────────────────────────────────────────────────────
 
 export async function getClientsUncached(): Promise<Client[]> {
-  try {
-    const res = await apiFetch<ClientDto[]>("/clients/");
-    if (!res.ok || !res.data) {
-      console.warn("[data-service] Failed to fetch clients:", res.error);
-      return [];
-    }
-    return res.data.map(mapApiClientToClient);
-  } catch (err) {
-    console.warn("[data-service] Unexpected error fetching clients:", err);
-    return [];
-  }
+  return fetchMappedList("/clients/", "clients", mapApiClientToClient);
 }
 
 export async function getClientById(id: string): Promise<Client | undefined> {
@@ -48,17 +54,7 @@ export async function getClientById(id: string): Promise<Client | undefined> {
 // ── Bookings ─────────────────────────────────────────────────────
 
 export async function getBookingsUncached(): Promise<Booking[]> {
-  try {
-    const res = await apiFetch<BookingDto[]>("/bookings/");
-    if (!res.ok || !res.data) {
-      console.warn("[data-service] Failed to fetch bookings:", res.error);
-      return [];
-    }
-    return res.data.map(mapApiBookingToBooking);
-  } catch (err) {
-    console.warn("[data-service] Unexpected error fetching bookings:", err);
-    return [];
-  }
+  return fetchMappedList("/bookings/", "bookings", mapApiBookingToBooking);
 }
 
 export async function getBookingsByStatus(
@@ -85,17 +81,7 @@ export async function getRecentBookings(limit = 5): Promise<Booking[]> {
 // ── Payments ─────────────────────────────────────────────────────
 
 export async function getPaymentsUncached(): Promise<Payment[]> {
-  try {
-    const res = await apiFetch<PaymentDto[]>("/payments/");
-    if (!res.ok || !res.data) {
-      console.warn("[data-service] Failed to fetch payments:", res.error);
-      return [];
-    }
-    return res.data.map(mapApiPaymentToPayment);
-  } catch (err) {
-    console.warn("[data-service] Unexpected error fetching payments:", err);
-    return [];
-  }
+  return fetchMappedList("/payments/", "payments", mapApiPaymentToPayment);
 }
 
 export async function getTotalRevenue(): Promise<number> {
@@ -115,17 +101,7 @@ export async function getPendingRevenue(): Promise<number> {
 // ── AI Events ────────────────────────────────────────────────────
 
 export async function getAIEventsUncached(): Promise<AIEvent[]> {
-  try {
-    const res = await apiFetch<AIEventDto[]>("/ai-events/");
-    if (!res.ok || !res.data) {
-      console.warn("[data-service] Failed to fetch AI events:", res.error);
-      return [];
-    }
-    return res.data.map(mapApiAIEventToAIEvent);
-  } catch (err) {
-    console.warn("[data-service] Unexpected error fetching AI events:", err);
-    return [];
-  }
+  return fetchMappedList("/ai-events/", "AI events", mapApiAIEventToAIEvent);
 }
 
 export async function getRecentAIEvents(limit = 6): Promise<AIEvent[]> {
@@ -199,6 +175,7 @@ export async function getWorkspaceSettingsUncached(): Promise<WorkspaceSettingsR
       errorCode: null,
     };
   } catch (err) {
+    unstable_rethrow(err);
     console.warn("[data-service] Unexpected error fetching workspace settings:", err);
     return {
       workspace: null,
@@ -232,6 +209,7 @@ export async function getServicesUncached(
       errorCode: null,
     };
   } catch (err) {
+    unstable_rethrow(err);
     console.warn("[data-service] Unexpected error fetching services:", err);
     return {
       services: [],

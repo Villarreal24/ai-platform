@@ -441,4 +441,47 @@ describe("DataService with FastAPI backend", () => {
       });
     });
   });
+
+  describe("Next.js framework signal propagation", () => {
+    const fetchers = [
+      ["getClientsUncached", () => getClientsUncached()],
+      ["getBookingsUncached", () => getBookingsUncached()],
+      ["getPaymentsUncached", () => getPaymentsUncached()],
+      ["getAIEventsUncached", () => getAIEventsUncached()],
+      ["getWorkspaceSettingsUncached", () => getWorkspaceSettingsUncached()],
+      ["getServicesUncached", () => getServicesUncached()],
+    ] as const;
+
+    it.each(fetchers)(
+      "rethrows DYNAMIC_SERVER_USAGE in %s without logging a warning",
+      async (_name, invoke) => {
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const dynamicError = Object.assign(
+          new Error("Dynamic server usage"),
+          { digest: "DYNAMIC_SERVER_USAGE" },
+        );
+        vi.mocked(apiFetch).mockRejectedValueOnce(dynamicError);
+
+        await expect(invoke()).rejects.toBe(dynamicError);
+        expect(warnSpy).not.toHaveBeenCalled();
+        warnSpy.mockRestore();
+      },
+    );
+
+    it.each(fetchers)(
+      "logs a [data-service] warning on genuine runtime errors in %s",
+      async (_name, invoke) => {
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const runtimeError = new Error("Upstream socket hang up");
+        vi.mocked(apiFetch).mockRejectedValueOnce(runtimeError);
+
+        await invoke();
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining("[data-service]"),
+          runtimeError,
+        );
+        warnSpy.mockRestore();
+      },
+    );
+  });
 });

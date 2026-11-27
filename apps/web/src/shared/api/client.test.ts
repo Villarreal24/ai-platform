@@ -62,6 +62,19 @@ describe("apiFetch client", () => {
     });
   });
 
+  it("rethrows Next.js dynamic rendering signals without logging or returning UNAUTHENTICATED", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const dynamicError = Object.assign(
+      new Error("Dynamic server usage: Route /dashboard couldn't be rendered statically because it used `cookies`."),
+      { digest: "DYNAMIC_SERVER_USAGE" },
+    );
+    vi.mocked(createClient).mockRejectedValueOnce(dynamicError);
+
+    await expect(apiFetch("/test")).rejects.toBe(dynamicError);
+    expect(warnSpy).not.toHaveBeenCalled();
+    warnSpy.mockRestore();
+  });
+
   it("handles exception in getAccessToken gracefully and logs warning", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.mocked(createClient).mockRejectedValueOnce(new Error("Supabase init error"));

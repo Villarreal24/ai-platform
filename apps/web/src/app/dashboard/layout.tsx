@@ -3,6 +3,8 @@ import { AppShell } from "@/components/layout/app-shell";
 import { toUserProfileDto } from "@/shared/types/auth";
 import { createClient } from "@/utils/supabase/server";
 
+export const dynamic = "force-dynamic";
+
 export default async function DashboardLayout({
   children,
 }: {
