@@ -9,15 +9,14 @@ from test_postgres_invariants import MIGRATIONS_DIR, REPO_ROOT, SUPABASE_COMPAT_
 def test_nonce_allocator_on_postgres_17() -> None:
     """Exercise committed and rolled-back allocations and effective privileges."""
     assert "TEST_DATABASE_URL" not in os.environ
-    migrations = sorted(path for path in MIGRATIONS_DIR.glob("*.sql") if path.name[:3] <= "012")
-    allocator = MIGRATIONS_DIR / "013_b05_nonce_allocator.sql"
+    allocator = MIGRATIONS_DIR / "014_b05_nonce_allocator.sql"
+    migrations = sorted(path for path in MIGRATIONS_DIR.glob("*.sql") if path.name < allocator.name)
     scripts = [SUPABASE_COMPAT_SHIM, *(path.read_text(encoding="utf-8") for path in migrations)]
     scripts.append("""
         ALTER DEFAULT PRIVILEGES IN SCHEMA b05_private
           GRANT ALL ON SEQUENCES TO PUBLIC, anon, authenticated, service_role;
     """)
-    if allocator.exists():
-        scripts.append(allocator.read_text(encoding="utf-8"))
+    scripts.append(allocator.read_text(encoding="utf-8"))
     scripts.append((REPO_ROOT / "supabase/tests/b05_nonce_allocator.sql").read_text(encoding="utf-8"))
     result = subprocess.run(
         [
