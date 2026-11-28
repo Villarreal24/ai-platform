@@ -4,6 +4,7 @@ The stub models membership lookup and workspace filtering, not PostgreSQL RLS.
 No real Supabase, login service, provider, or credentials are contacted.
 """
 
+import time
 from unittest.mock import patch
 
 import httpx
@@ -14,14 +15,24 @@ from main import app
 
 from ai_platform_api.config import settings
 
+_SUPABASE_URL = "https://synthetic.invalid"
+
+
+def _sign_token(subject: str, key: str, **additional_claims: str) -> str:
+    claims = {
+        "sub": subject,
+        "aud": "authenticated",
+        "iss": f"{_SUPABASE_URL}/auth/v1",
+        "exp": int(time.time()) + 300,
+        **additional_claims,
+    }
+    return jwt.encode(claims, key, algorithm="HS256")
+
 
 @pytest.mark.asyncio
 async def test_integrations_user_path_two_tenants() -> None:
     key = "synthetic-signing-key-for-test-only-12345"
-    tokens = {
-        user: jwt.encode({"sub": user, "aud": "authenticated"}, key, algorithm="HS256")
-        for user in ("user-a", "user-b")
-    }
+    tokens = {user: _sign_token(user, key) for user in ("user-a", "user-b")}
     records = {
         "ws-a": {
             "id": "integration-a", "workspace_id": "ws-a", "type": "calendar", "status": "active",
@@ -55,7 +66,7 @@ async def test_integrations_user_path_two_tenants() -> None:
 
     with (
         patch.object(settings, "supabase_jwt_secret", key),
-        patch.object(settings, "supabase_url", "http://synthetic.invalid"),
+        patch.object(settings, "supabase_url", _SUPABASE_URL),
         patch.object(settings, "supabase_publishable_key", "synthetic-anon"),
         patch.object(settings, "supabase_service_role_key", "synthetic-admin"),
         patch("httpx.Client.send", side_effect=postgrest),
@@ -84,8 +95,7 @@ async def test_integrations_user_path_two_tenants() -> None:
 async def test_integrations_user_path_denies_authenticated_non_member() -> None:
     key = "synthetic-signing-key-for-test-only-12345"
     user_id = "user-without-workspace"
-    token = jwt.encode({"sub": user_id, "aud": "authenticated", "email": "visitor@example.test"}, key,
-                       algorithm="HS256")
+    token = _sign_token(user_id, key, email="visitor@example.test")
     requests: list[tuple[str, str]] = []
 
     def postgrest(request: httpx.Request, **_kwargs: object) -> httpx.Response:
@@ -99,7 +109,7 @@ async def test_integrations_user_path_denies_authenticated_non_member() -> None:
 
     with (
         patch.object(settings, "supabase_jwt_secret", key),
-        patch.object(settings, "supabase_url", "http://synthetic.invalid"),
+        patch.object(settings, "supabase_url", _SUPABASE_URL),
         patch.object(settings, "supabase_publishable_key", "synthetic-anon"),
         patch.object(settings, "supabase_service_role_key", "synthetic-admin"),
         patch.object(settings, "allow_auto_provisioning", False),
