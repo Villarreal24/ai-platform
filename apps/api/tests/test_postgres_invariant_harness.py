@@ -2,16 +2,18 @@
 
 import subprocess
 
+import pytest
+
 import test_postgres_invariants as invariants
 
 
-def test_b02_external_runner_receives_only_legacy_migrations(monkeypatch):
+def test_b02_external_runner_receives_only_legacy_migrations(monkeypatch: pytest.MonkeyPatch) -> None:
     """The disposable database must not create cluster-global B05 roles."""
     monkeypatch.setenv("TEST_DATABASE_URL", "postgresql://synthetic.invalid/postgres")
     monkeypatch.setattr(invariants.shutil, "which", lambda name: f"/fake/{name}")
     calls = []
 
-    def run_database(psql_bin, url, scripts):
+    def run_database(psql_bin: str, url: str, scripts: list[tuple[str, str]]) -> str:
         calls.append((psql_bin, url, scripts))
         return "ALL B02 POSTGRESQL INTEGRATION ASSERTIONS PASSED"
 
@@ -26,20 +28,20 @@ def test_b02_external_runner_receives_only_legacy_migrations(monkeypatch):
     assert all("CREATE ROLE b05_backend" not in sql for _, sql in scripts)
 
 
-def test_b05_docker_provisions_cache_miss_with_default_pull(monkeypatch):
+def test_b05_docker_provisions_cache_miss_with_default_pull(monkeypatch: pytest.MonkeyPatch) -> None:
     """A simulated uncached image is provisionable without touching Docker."""
     monkeypatch.setattr(invariants.shutil, "which", lambda name: f"/fake/{name}")
     calls = []
     scripts_seen = []
 
-    def run(args, **kwargs):
+    def run(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
         calls.append(args)
         if args[1] == "run" and "--pull=never" in args:
             raise subprocess.CalledProcessError(125, args, stderr="image not found locally")
         output = "170012\n" if args[1] == "exec" else ""
         return subprocess.CompletedProcess(args, 0, stdout=output, stderr="")
 
-    def run_sql(base_cmd, scripts):
+    def run_sql(base_cmd: list[str], scripts: list[tuple[str, str]]) -> str:
         scripts_seen.extend(label for label, _ in scripts)
         return "ALL B05 POSTGRESQL INTEGRATION ASSERTIONS PASSED"
 
