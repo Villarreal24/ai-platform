@@ -101,7 +101,7 @@ def server() -> Iterator[tuple[str, str]]:
         with initial as conn:
             conn.execute(SUPABASE_COMPAT_SHIM)
             for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
-                if path.name[:3] <= "013":
+                if path.name <= "014_b05_nonce_allocator.sql":
                     conn.execute(path.read_text(encoding="utf-8"))
             conn.execute("CREATE ROLE b05_test LOGIN PASSWORD 'synthetic-b05-password' IN ROLE b05_backend")
             conn.execute("CREATE ROLE b05_other LOGIN PASSWORD 'synthetic-b05-password'")
