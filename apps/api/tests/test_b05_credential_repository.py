@@ -101,7 +101,7 @@ def server() -> Iterator[tuple[str, str]]:
         with initial as conn:
             conn.execute(SUPABASE_COMPAT_SHIM)
             for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
-                if path.name <= "014_b05_nonce_allocator.sql":
+                if path.name <= "015_b05_rotation_receipts.sql":
                     conn.execute(path.read_text(encoding="utf-8"))
             conn.execute("CREATE ROLE b05_test LOGIN PASSWORD 'synthetic-b05-password' IN ROLE b05_backend")
             conn.execute("CREATE ROLE b05_other LOGIN PASSWORD 'synthetic-b05-password'")
@@ -124,7 +124,7 @@ class Case:
     def repo(self, ring: KeyRing | None = None) -> CredentialRepository:
         return CredentialRepository(self.dsn, ring or KeyRing({1: OLD}, active_version=1))
 
-    def state(self) -> tuple[object, object, object]:
+    def state(self) -> tuple[object, object, object, list[tuple[object, ...]]]:
         with CONNECT(self.admin) as conn:
             generations = conn.execute(
                 "SELECT integration_id, generation, status FROM b05_private.connections "
@@ -141,7 +141,12 @@ class Case:
                 "WHERE workspace_id IN (%s,%s) ORDER BY integration_id,connection_generation",
                 (self.first.workspace_id, self.second.workspace_id),
             ).fetchall()
-        return generations, envelopes, audits
+            receipts = conn.execute(
+                "SELECT integration_id,expected_generation,key_version,request_tag FROM b05_private.rotation_receipts "
+                "WHERE workspace_id IN (%s,%s) ORDER BY integration_id,expected_generation",
+                (self.first.workspace_id, self.second.workspace_id),
+            ).fetchall()
+        return generations, envelopes, audits, receipts
 
 
 @pytest.fixture
@@ -157,6 +162,75 @@ def case(server: tuple[str, str]) -> Case:
                          "external_account_id,status) VALUES (%s,%s,%s,'synthetic','connected')",
                          (context.workspace_id, context.integration_id, context.provider.value))
     return Case(*server, first, second)
+
+
+def test_rotation_recovers_lost_commit_acknowledgement(case: Case, monkeypatch: pytest.MonkeyPatch) -> None:
+    class LostAcknowledgement(psycopg.Connection):
+        commit_count = 0
+
+        def commit(self) -> None:
+            self.commit_count += 1
+            super().commit()
+            if self.commit_count == 2:
+                raise psycopg.OperationalError(f"lost acknowledgement for {PASSWORD}")
+
+    monkeypatch.setattr(module.psycopg, "connect", LostAcknowledgement.connect)
+    repo = case.repo()
+    with pytest.raises(RepositoryError) as caught:
+        repo.write(case.first, SECRET, expected_generation=1)
+    assert_safe_error(caught, case.dsn)
+    assert repo.read(case.first) == SECRET
+    committed_state = case.state()
+    assert len(committed_state[3]) == 1
+    with CONNECT(case.admin) as conn:
+        allocation = conn.execute("SELECT last_value FROM b05_private.credential_nonce_counter").fetchone()
+
+    seal = Mock(wraps=module._seal)
+    monkeypatch.setattr(module, "_seal", seal)
+    assert repo.write(case.first, SECRET, expected_generation=1) is None
+    with pytest.raises(RepositoryError) as conflict:
+        repo.write(case.first, b"different synthetic credential", expected_generation=1)
+    assert_safe_error(conflict, case.dsn)
+    seal.assert_not_called()
+    assert case.state() == committed_state
+    with CONNECT(case.admin) as conn:
+        assert conn.execute("SELECT last_value FROM b05_private.credential_nonce_counter").fetchone() == allocation
+
+
+def test_competing_rotation_rechecks_receipt_before_sealing(case: Case, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = case.repo()
+    seal = Mock(wraps=module._seal)
+
+    class InterleavedWrite(psycopg.Connection):
+        def commit(self) -> None:
+            super().commit()
+            with monkeypatch.context() as competing:
+                competing.setattr(module.psycopg, "connect", CONNECT)
+                repo.write(case.first, SECRET, expected_generation=1)
+
+    monkeypatch.setattr(module, "_seal", seal)
+    monkeypatch.setattr(module.psycopg, "connect", InterleavedWrite.connect)
+    assert repo.write(case.first, SECRET, expected_generation=1) is None
+    seal.assert_called_once()
+    assert case.state()[2] == [(case.first.integration_id, "connected", 2)]
+    assert len(case.state()[3]) == 1
+    assert repo.read(case.first) == SECRET
+
+
+def test_rotation_receipts_are_private_and_tenant_scoped(case: Case) -> None:
+    case.repo().write(case.first, SECRET, expected_generation=1)
+    with CONNECT(case.dsn) as conn:
+        for workspace_id, expected_count in ((case.second.workspace_id, 0), (case.first.workspace_id, 1)):
+            conn.execute("SELECT set_config('app.b05_workspace_id', %s, true)", (str(workspace_id),))
+            assert conn.execute("SELECT count(*) FROM b05_private.rotation_receipts").fetchone() == (expected_count,)
+    with CONNECT(case.admin) as conn:
+        for role in ("anon", "authenticated", "service_role"):
+            assert conn.execute(
+                "SELECT has_table_privilege(%s, 'b05_private.rotation_receipts', 'SELECT')", (role,),
+            ).fetchone() == (False,)
+        assert conn.execute(
+            "SELECT has_table_privilege('b05_backend', 'b05_private.rotation_receipts', 'UPDATE,DELETE')"
+        ).fetchone() == (False,)
 
 
 def assert_safe_error(caught: pytest.ExceptionInfo[RepositoryError], dsn: str) -> None:
@@ -263,10 +337,10 @@ def test_rejected_writes_leave_all_logical_state_unchanged(case: Case) -> None:
     repo.write(case.second, b"other", expected_generation=1)
     wrong_tenant = replace(case.first, workspace_id=case.second.workspace_id)
     wrong_provider = replace(case.first, provider=Provider.GOOGLE_CALENDAR)
-    for context, generation in [(wrong_tenant, 2), (wrong_provider, 2), (case.first, 1)]:
+    for context, payload in [(wrong_tenant, SECRET), (wrong_provider, SECRET), (case.first, b"stale rotation")]:
         before = case.state()
         with pytest.raises(RepositoryError) as caught:
-            repo.write(context, SECRET, expected_generation=generation)
+            repo.write(context, payload, expected_generation=1)
         assert_safe_error(caught, case.dsn)
         assert case.state() == before
     for context in (wrong_tenant, wrong_provider):

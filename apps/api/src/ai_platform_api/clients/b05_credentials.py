@@ -9,6 +9,7 @@ from contextlib import closing
 import psycopg
 from psycopg.pq import TransactionStatus
 
+from ai_platform_api.clients.b05_rotation_receipts import record_rotation, replayed_rotation
 from ai_platform_api.security.b05_credentials import (
     CredentialContext,
     CredentialEnvelope,
@@ -50,21 +51,29 @@ class CredentialRepository:
         conn.execute("SELECT set_config('app.b05_workspace_id', %s, true)", (str(context.workspace_id),))
 
     def write(self, context: CredentialContext, plaintext: bytes, *, expected_generation: int) -> None:
-        """Rotate an existing connected identity without returning its envelope."""
+        """Rotate once for this generation and exact payload; replay success without mutating."""
         try:
+            if type(expected_generation) is not int or not 0 < expected_generation < 2**31:
+                raise ValueError("Invalid credential generation")
             with closing(psycopg.connect(self._dsn, connect_timeout=_CONNECT_TIMEOUT_SECONDS)) as conn:
                 self._check_connection(conn)
+                self._scope(conn, context)
+                if replayed_rotation(conn, self._keyring, context, plaintext, expected_generation):
+                    return
                 counter = conn.execute("SELECT nextval('b05_private.credential_nonce_counter')").fetchone()[0]
                 conn.commit()
-                envelope = _seal(self._keyring, context, plaintext, counter=counter)
                 self._scope(conn, context)
                 row = conn.execute(
                     "SELECT generation, status FROM b05_private.connections "
                     "WHERE workspace_id=%s AND integration_id=%s AND provider=%s FOR UPDATE",
                     (context.workspace_id, context.integration_id, context.provider.value),
                 ).fetchone()
+                # A competing rotation may have committed between allocation and the row lock.
+                if replayed_rotation(conn, self._keyring, context, plaintext, expected_generation):
+                    return
                 if not row or row[0] != expected_generation or row[1] != "connected":
                     raise RepositoryError("Credential operation rejected")
+                envelope = _seal(self._keyring, context, plaintext, counter=counter)
                 existing = conn.execute(
                     "SELECT 1 FROM b05_private.connection_credentials WHERE workspace_id=%s AND integration_id=%s",
                     (context.workspace_id, context.integration_id),
@@ -83,6 +92,7 @@ class CredentialRepository:
                     (context.workspace_id, context.integration_id, envelope.key_version, envelope.nonce,
                      envelope.ciphertext),
                 )
+                record_rotation(conn, self._keyring, context, plaintext, expected_generation, envelope.key_version)
                 conn.execute(
                     "INSERT INTO b05_private.connection_audit "
                     "(workspace_id,integration_id,event_type,connection_generation) VALUES (%s,%s,%s,%s)",

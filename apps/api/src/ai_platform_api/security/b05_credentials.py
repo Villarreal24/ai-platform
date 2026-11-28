@@ -5,6 +5,7 @@ Never reuse a reservation, even if the subsequent write fails. After restoring a
 backup, use a fresh independent write key; retained keys are for reading only.
 """
 
+import hmac
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -17,6 +18,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 _MAX_VERSION = 2**31 - 1
 _MAX_COUNTER = 2**63 - 1
 _CONTEXT_PREFIX = b"b05-credential\x00\x01"
+_ROTATION_TAG_DOMAIN = b"b05-rotation-receipt\x00\x01"
 
 
 class Provider(StrEnum):
@@ -95,6 +97,16 @@ def _seal(ring: KeyRing, context: CredentialContext, plaintext: bytes, *, counte
     nonce = counter.to_bytes(12, "big")
     ciphertext = AESGCM(ring._keys[version]).encrypt(nonce, plaintext, _aad(context, version))
     return CredentialEnvelope(version, nonce, ciphertext)
+
+
+def _rotation_tag(
+    ring: KeyRing, context: CredentialContext, plaintext: bytes, *, version: int, expected_generation: int
+) -> bytes:
+    """Authenticate a retry without storing a plain hash or the old credential."""
+    if type(plaintext) is not bytes or type(expected_generation) is not int or not 0 < expected_generation < 2**31:
+        raise ValueError("Invalid credential input")
+    tag_key = hmac.digest(ring._keys[version], _ROTATION_TAG_DOMAIN, "sha256")
+    return hmac.digest(tag_key, _aad(context, version) + expected_generation.to_bytes(4, "big") + plaintext, "sha256")
 
 
 def open_credential(ring: KeyRing, context: CredentialContext, envelope: CredentialEnvelope) -> bytes:
