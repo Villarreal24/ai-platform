@@ -233,6 +233,89 @@ def test_rotation_receipts_are_private_and_tenant_scoped(case: Case) -> None:
         ).fetchone() == (False,)
 
 
+def test_assisted_lifecycle_keeps_identity_and_revokes_local_credential(case: Case) -> None:
+    repo = case.repo()
+    context = replace(case.second, integration_id=uuid4())
+    identity = module.ProviderIdentity("synthetic-account", calendar_id="synthetic-calendar")
+    assert repo.connect(context, identity, SECRET) == 1
+    assert repo.read(context) == SECRET
+
+    assert repo.report_failure(context, expected_generation=1, reauth_required=False) == 2
+    with pytest.raises(RepositoryError, match=f"^{ERROR}$"):
+        repo.read(context)
+    assert repo.report_failure(context, expected_generation=2, reauth_required=True) == 3
+    with pytest.raises(RepositoryError, match=f"^{ERROR}$"):
+        repo.reconnect(context, replace(identity, calendar_id="another-calendar"), SECRET, expected_generation=3)
+    assert repo.reconnect(context, identity, b"reconnected", expected_generation=3) == 4
+    assert repo.read(context) == b"reconnected"
+
+    assert repo.disconnect(context, expected_generation=4) == 5
+    with pytest.raises(RepositoryError, match=f"^{ERROR}$"):
+        repo.read(context)
+    with CONNECT(case.admin) as conn:
+        assert conn.execute("SELECT status FROM public.integrations WHERE id=%s",
+                            (context.integration_id,)).fetchone() == ("disconnected",)
+        assert conn.execute("SELECT 1 FROM b05_private.connection_credentials WHERE integration_id=%s",
+                            (context.integration_id,)).fetchone() is None
+        assert conn.execute(
+            "SELECT connection_generation, array_agg(event_type ORDER BY event_type) "
+            "FROM b05_private.connection_audit WHERE integration_id=%s "
+            "GROUP BY connection_generation ORDER BY connection_generation", (context.integration_id,),
+        ).fetchall() == [
+            (1, ["connected"]), (2, ["error"]), (3, ["reauth_required"]), (4, ["connected"]),
+            (5, ["credential_revoked", "disconnected"]),
+        ]
+    assert repo.reconnect(context, identity, b"fresh", expected_generation=5) == 6
+    assert repo.read(context) == b"fresh"
+
+
+def test_lifecycle_rejects_cross_tenant_and_stale_transitions(case: Case) -> None:
+    repo = case.repo()
+    wrong_tenant = replace(case.first, workspace_id=case.second.workspace_id)
+    before = case.state()
+    with pytest.raises(RepositoryError, match=f"^{ERROR}$"):
+        repo.disconnect(wrong_tenant, expected_generation=1)
+    with pytest.raises(RepositoryError, match=f"^{ERROR}$"):
+        repo.report_failure(case.first, expected_generation=2, reauth_required=True)
+    assert case.state() == before
+
+
+def test_whatsapp_number_conflict_leaves_no_integration(case: Case) -> None:
+    repo = case.repo()
+    first = replace(case.first, integration_id=uuid4())
+    second = CredentialContext(case.second.workspace_id, uuid4(), first.provider)
+    identity = module.ProviderIdentity("synthetic-account", phone_number_id="synthetic-number")
+    assert repo.connect(first, identity, SECRET) == 1
+    before = case.state()
+    with pytest.raises(RepositoryError) as caught:
+        repo.connect(second, identity, SECRET)
+    assert_safe_error(caught, case.dsn)
+    assert case.state() == before
+    with CONNECT(case.admin) as conn:
+        public_row = conn.execute(
+            "SELECT 1 FROM public.integrations WHERE id=%s", (second.integration_id,),
+        ).fetchone()
+        assert public_row is None
+    assert repo.disconnect(first, expected_generation=1) == 2
+    assert repo.connect(second, identity, SECRET) == 1
+
+
+@pytest.mark.parametrize("identity", [
+    module.ProviderIdentity("account", phone_number_id="not-a-calendar"),
+    module.ProviderIdentity("account"),
+    module.ProviderIdentity(" account", calendar_id="calendar"),
+])
+def test_invalid_provider_identity_does_not_open_connection(
+    identity: module.ProviderIdentity, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    connect = Mock()
+    monkeypatch.setattr(module.psycopg, "connect", connect)
+    repo = CredentialRepository("synthetic", KeyRing({1: OLD}, active_version=1))
+    with pytest.raises(RepositoryError, match=f"^{ERROR}$"):
+        repo.connect(CredentialContext(uuid4(), uuid4(), Provider.GOOGLE_CALENDAR), identity, SECRET)
+    connect.assert_not_called()
+
+
 def assert_safe_error(caught: pytest.ExceptionInfo[RepositoryError], dsn: str) -> None:
     assert str(caught.value) == ERROR
     rendered = "".join(traceback.format_exception(caught.value))
