@@ -50,6 +50,10 @@ def test_b05_docker_provisions_cache_miss_with_default_pull(monkeypatch):
     run_args = next(args for args in calls if args[1] == "run")
     assert run_args[-1] == "postgres:17-alpine"
     assert not any(arg.startswith("--pull") for arg in run_args)
-    assert "012_b05_private_connections.sql" in scripts_seen
+    auth_hardening = scripts_seen.index("012_auth_rls_hardening.sql")
+    private_connections = scripts_seen.index("013_b05_private_connections.sql")
+    assert auth_hardening < private_connections
+    versions = [label.split("_", 1)[0] for label in scripts_seen if label[:3].isdigit()]
+    assert len(versions) == len(set(versions))
     assert "b05_invariants.sql" in scripts_seen
     assert any(args[1] == "exec" and "SHOW server_version_num" in args for args in calls)
