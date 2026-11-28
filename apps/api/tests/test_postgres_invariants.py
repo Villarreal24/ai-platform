@@ -103,8 +103,13 @@ CREATE TABLE IF NOT EXISTS public.ai_events (
 CREATE TABLE IF NOT EXISTS public.integrations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   workspace_id UUID NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'inactive',
   created_at TIMESTAMPTZ DEFAULT now()
 );
+
+-- Exercise revocation of the broad legacy grant observed in the deployed catalog.
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.integrations TO anon;
 
 GRANT USAGE ON SCHEMA public, auth TO anon, authenticated, service_role;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA auth TO anon, authenticated, service_role;
@@ -129,18 +134,20 @@ def _run_psql_sequence(
             check=False,
         )
 
+    output = []
     for label, sql_text in sql_scripts:
         result = invoke(sql_text)
         assert result.returncode == 0, (
             f"SQL step '{label}' failed (exit {result.returncode}):\n"
             f"STDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
         )
+        output.append(result.stdout)
 
     final = invoke(INVARIANTS_SQL_PATH.read_text(encoding="utf-8"))
     assert final.returncode == 0, (
         f"b02_invariants.sql failed:\nSTDOUT:\n{final.stdout}\nSTDERR:\n{final.stderr}"
     )
-    return f"{final.stdout}\n{final.stderr}"
+    return "\n".join([*output, final.stdout, final.stderr])
 
 
 def _run_with_docker_postgres(sql_scripts: list[tuple[str, str]]) -> str:
@@ -157,7 +164,7 @@ def _run_with_docker_postgres(sql_scripts: list[tuple[str, str]]) -> str:
             "POSTGRES_PASSWORD=postgres",
             "-e",
             "POSTGRES_DB=postgres",
-            "postgres:16-alpine",
+            "postgres:17-alpine",
         ],
         check=True,
         capture_output=True,
@@ -180,17 +187,19 @@ def _run_with_docker_postgres(sql_scripts: list[tuple[str, str]]) -> str:
                     "-d",
                     "postgres",
                     "-c",
-                    "SELECT 1",
+                    "SHOW server_version_num",
                 ],
                 capture_output=True,
                 text=True,
                 check=False,
             )
             if ready.returncode == 0:
+                assert any(line.strip().isdigit() and 170000 <= int(line.strip()) < 180000
+                           for line in ready.stdout.splitlines()), ready.stdout
                 break
             time.sleep(0.5)
         else:
-            pytest.fail("Ephemeral postgres:16-alpine container did not become ready in time")
+            pytest.fail("Ephemeral postgres:17-alpine container did not become ready in time")
 
         return _run_psql_sequence(
             [
@@ -279,8 +288,15 @@ def test_migrations_and_b02_invariants_pass_on_real_postgres():
     test_db_url = os.environ.get("TEST_DATABASE_URL")
     psql_bin = shutil.which("psql")
     if test_db_url and psql_bin:
+        # Database disposal does not remove cluster-wide roles created by later migrations.
+        b02_scripts = [
+            (label, sql) for label, sql in sql_scripts
+            if label == "00_supabase_shim.sql" or label[:3] in {
+                "001", "002", "003", "004", "005", "006"
+            }
+        ]
         combined_output = _run_with_disposable_database(
-            psql_bin, test_db_url, sql_scripts
+            psql_bin, test_db_url, b02_scripts
         )
     else:
         docker_bin = shutil.which("docker")
@@ -297,3 +313,19 @@ def test_migrations_and_b02_invariants_pass_on_real_postgres():
         combined_output = _run_with_docker_postgres(sql_scripts)
 
     assert "ALL B02 POSTGRESQL INTEGRATION ASSERTIONS PASSED" in combined_output
+
+
+def test_b05_permissions_and_tenant_identity_on_real_postgres():
+    """Exercise the private connection boundary without deployed services or credentials."""
+    if not shutil.which("docker"):
+        pytest.skip("Docker CLI is required for the isolated B05 PostgreSQL proof")
+    if subprocess.run(["docker", "info"], capture_output=True, check=False).returncode != 0:
+        pytest.skip("Docker daemon is unavailable for the isolated B05 PostgreSQL proof")
+
+    fixtures = REPO_ROOT / "supabase" / "tests"
+    scripts = [("00_supabase_shim.sql", SUPABASE_COMPAT_SHIM)]
+    scripts.extend((path.name, path.read_text(encoding="utf-8")) for path in sorted(MIGRATIONS_DIR.glob("*.sql")))
+    invariants = fixtures / "b05_invariants.sql"
+    scripts.append((invariants.name, invariants.read_text(encoding="utf-8")))
+    combined_output = _run_with_docker_postgres(scripts)
+    assert "ALL B05 POSTGRESQL INTEGRATION ASSERTIONS PASSED" in combined_output

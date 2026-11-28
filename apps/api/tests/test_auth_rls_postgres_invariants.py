@@ -25,8 +25,11 @@ def test_auth_rls_hardening_migration_invariants_on_real_postgres(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Apply all migrations 001..012 and verify auth/RLS hardening invariants on real PostgreSQL."""
-    migration_files = sorted(MIGRATIONS_DIR.glob("*.sql"))
-    assert any(p.name == "012_auth_rls_hardening.sql" for p in migration_files)
+    auth_hardening = MIGRATIONS_DIR / "012_auth_rls_hardening.sql"
+    assert auth_hardening.is_file()
+    # This suite checks the exact policy inventory of the auth-hardening baseline.
+    # The B05 invariants separately exercise the complete migration chain.
+    migration_files = sorted(path for path in MIGRATIONS_DIR.glob("*.sql") if path <= auth_hardening)
     assert AUTH_RLS_INVARIANTS_SQL.is_file()
 
     monkeypatch.setattr(postgres_runner, "INVARIANTS_SQL_PATH", AUTH_RLS_INVARIANTS_SQL)
