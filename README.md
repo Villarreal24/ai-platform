@@ -220,16 +220,3 @@ The codebase enforces strict testing standards with high coverage:
   - Multi-core workers: `fastapi run --workers 4 --proxy-headers`.
 - Required Environment Variables: `SUPABASE_URL`, `SUPABASE_JWT_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `WEBHOOK_SECRET`.
 
----
-
-## 10. Memory & Architecture Persistence
-
-- **Engram Persistent Memory**: All capability specifications, architectural decisions, and bug fixes are indexed under project `ai-platform`:
-  - Observation #51: *Three-Tier Security Architecture & Multi-Tenant Auth*
-  - Observation #52: *Fixed Docker Backend Container Startup and Venv Masking*
-  - Observation #53: *Fixed Next.js Static Env Inlining and Google OAuth Cookie Chunking*
-  - Observation #54: *Spec: Multi-Tenant Security*
-  - Observation #55: *Spec: Workspace Management*
-  - Observation #56: *Spec: Tenant Data API*
-  - Observation #57: *Spec: Auth UI & Session*
-  - Observation #58: *Auth Workflow & Sequence Diagrams*
