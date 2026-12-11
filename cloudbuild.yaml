@@ -1,0 +1,40 @@
+substitutions:
+  _REGION: us-central1
+  _REPOSITORY: backend
+  _SERVICE: ai-platform-api-demo
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: '900s'
+
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    env: [DOCKER_BUILDKIT=1]
+    args:
+      - build
+      - --platform=linux/amd64
+      - -f
+      - apps/api/Dockerfile
+      - -t
+      - &image '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}:$COMMIT_SHA'
+      - .
+
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args: [push, *image]
+
+  - id: candidate
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - '${_SERVICE}'
+      - --image
+      - *image
+      - '--region=${_REGION}'
+      - '--project=$PROJECT_ID'
+      - --no-traffic
+      - '--tag=candidate-$SHORT_SHA'
+      - --quiet
